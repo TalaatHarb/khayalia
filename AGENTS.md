@@ -59,3 +59,12 @@ Khayalia uses a strict **client-server Maven reactor** (`net.talaatharb:khayalia
 - **Responsiveness & Graceful Error Handling**:
   - Never perform HTTP, filesystem, or media generation work on the JavaFX Application Thread; always use `StudioContext.runAsync(...)`.
   - Optional preview loading (e.g., selecting a storyboard panel whose linked asset file is missing on disk) should degrade gracefully inline inside the preview area with actionable guidance instead of popping up repetitive blocking modal error alerts.
+- **Dictation / Speech-to-Text (STT)**:
+  - Paragraph-style creative inputs in Story & Bible (`StoryTab.fxml`) and Scenes & Shots (`ScenesShotsTab.fxml`) expose reusable `DictationControl` microphone buttons backed by `DesktopAudioRecorder` (16 kHz mono WAV) and `/api/v1/media/audio/stt`.
+  - Keep STT integration settings grouped with other model/provider settings inside `AiSettingsTab` (**Model & API Providers** sub-tab) stored under provider ID `stt-dictation` (supports local `whisper-cpp`, `whistle-stt`, `stt-tts` MCP bridge, and external OpenAI Whisper API).
+
+## 5. CI/CD Build & Release Workflows
+
+- **CI (`.github/workflows/build.yml`)**: Runs `mvn verify` across `ubuntu-latest` and `windows-latest` on Java 21 & 25, builds and smoke-tests the Windows portable `jpackage` zip (`.github/scripts/package-windows-portable.ps1`), and builds + smoke-tests `khayalia-server/Dockerfile` (`.github/scripts/smoke-test-server-image.sh`).
+- **Release (`.github/workflows/release.yml`)**: Triggered by `v*` tags; publishes server & MCP jars, CycloneDX SBOM (`khayalia-sbom`), third-party license notices, per-OS executable desktop jars (bundling `khayalia-server.jar` inside `/local-server/`), Windows portable zip, multi-arch GHCR Docker image, and `SHA256SUMS.txt`.
+

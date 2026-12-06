@@ -56,6 +56,8 @@ public class LocalAudioCatalogProvider implements AudioProvider {
     public static final String MODEL_SYNTH_MUSIC = "local-synth-music";
     public static final String MODEL_SYNTH_SFX = "local-synth-sfx";
     public static final String MODEL_ENERGY_STT = "local-energy-stt";
+    public static final String MODEL_WHISPER_CPP = "whisper-cpp";
+    public static final String MODEL_WHISTLE_STT = "whistle-stt";
     public static final int DEFAULT_SAMPLE_RATE = 24_000;
     public static final double MIN_VOICE_CLONE_REFERENCE_SECONDS = 1.0;
     private static final long WINDOWS_SPEECH_TIMEOUT_SECONDS = 8L;
@@ -243,11 +245,17 @@ public class LocalAudioCatalogProvider implements AudioProvider {
                 "Stability AI Community License + Gemma Terms of Use",
                 "Stability AI text-to-sound-effects diffusion ONNX (~1.7 GB, 44.1 kHz, 1-10 s)."));
         models.add(new AudioModelInfo(
-                "whistle-stt", "Whistle (Cactus Compute)", PROVIDER_ID, "LOCAL", AudioTaskType.STT,
+                MODEL_WHISPER_CPP, "Whisper (whisper.cpp CLI)", PROVIDER_ID, "LOCAL", AudioTaskType.STT,
+                List.of(), List.of("auto", "en", "ar", "de", "fr", "es", "it", "nl", "pl", "pt", "ja", "ko", "zh"),
+                findWhisperModel(Map.of()).isPresent(),
+                "MIT",
+                "Local whisper.cpp dictation/transcription (configure whisperCliPath & whisperModelPath in AI & Settings)."));
+        models.add(new AudioModelInfo(
+                MODEL_WHISTLE_STT, "Whistle (Cactus Compute)", PROVIDER_ID, "LOCAL", AudioTaskType.STT,
                 List.of(), WHISTLE_LANGUAGES,
-                findWhistleInstallation().isPresent(),
+                findWhistleInstallation(Map.of()).isPresent(),
                 "Apache-2.0",
-                "Cactus Compute 16.9 MB on-device speech recognition for 7 languages (16 kHz)."));
+                "Cactus Compute 16.9 MB on-device speech recognition for 7 languages (16 kHz, stt-tts compatible)."));
         models.add(new AudioModelInfo(
                 LOCAL_SYNTH_MODEL_ID, "Khayalia Built-in Local Synth", PROVIDER_ID, "LOCAL", AudioTaskType.TTS,
                 List.of("synth-female", "synth-male", "synth-narrator", "system-default"),
@@ -398,11 +406,29 @@ public class LocalAudioCatalogProvider implements AudioProvider {
             return bridged.get();
         }
 
-        Optional<WhistleInstallation> whistle = findWhistleInstallation();
+        boolean preferWhisper = MODEL_WHISPER_CPP.equalsIgnoreCase(modelId)
+                || modelId.toLowerCase(Locale.ROOT).startsWith("whisper")
+                || firstNonBlank(settings.get("whisperModelPath"), settings.get("whisperCliPath")) != null;
+
+        if (preferWhisper) {
+            Optional<SttResultDto> whisperRes = tryRunWhisper(clip, modelId, requestedLang, settings, startNanos);
+            if (whisperRes.isPresent()) {
+                return whisperRes.get();
+            }
+        }
+
+        Optional<WhistleInstallation> whistle = findWhistleInstallation(settings);
         if (whistle.isPresent()) {
             Optional<SttResultDto> result = tryRunWhistle(whistle.get(), clip, modelId, requestedLang, wordTimestamps, startNanos);
             if (result.isPresent()) {
                 return result.get();
+            }
+        }
+
+        if (!preferWhisper) {
+            Optional<SttResultDto> whisperRes = tryRunWhisper(clip, modelId, requestedLang, settings, startNanos);
+            if (whisperRes.isPresent()) {
+                return whisperRes.get();
             }
         }
 
@@ -457,7 +483,16 @@ public class LocalAudioCatalogProvider implements AudioProvider {
 
     private record WhistleInstallation(Path directory, Path modelFile, Path engineFile) {}
 
-    private Optional<WhistleInstallation> findWhistleInstallation() {
+    private Optional<WhistleInstallation> findWhistleInstallation(Map<String, String> settings) {
+        String customEngine = settings != null ? firstNonBlank(settings.get("whistleEnginePath"), null) : null;
+        String customModel = settings != null ? firstNonBlank(settings.get("whistleModelPath"), null) : null;
+        if (customEngine != null && customModel != null) {
+            Path eng = Path.of(customEngine);
+            Path mod = Path.of(customModel);
+            if (Files.isRegularFile(eng) && Files.isRegularFile(mod)) {
+                return Optional.of(new WhistleInstallation(mod.getParent() != null ? mod.getParent() : eng.getParent(), mod, eng));
+            }
+        }
         String exeName = isWindows() ? "cactus.exe" : "cactus";
         for (Path root : modelCacheRoots) {
             Path dir = root.resolve("whistle");
@@ -474,6 +509,94 @@ public class LocalAudioCatalogProvider implements AudioProvider {
                 }
             } catch (IOException ignored) {
                 // Ignore unreadable cache dirs.
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Path> findWhisperModel(Map<String, String> settings) {
+        String configured = settings != null ? firstNonBlank(settings.get("whisperModelPath"), settings.get("modelPath")) : null;
+        if (configured != null) {
+            Path p = Path.of(configured);
+            if (Files.isRegularFile(p)) {
+                return Optional.of(p);
+            }
+        }
+        for (Path root : modelCacheRoots) {
+            Path dir = root.resolve("whisper");
+            if (!Files.isDirectory(dir)) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(dir, 3)) {
+                Optional<Path> found = walk
+                        .filter(Files::isRegularFile)
+                        .filter(p -> {
+                            String name = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                            return name.endsWith(".bin") && name.contains("ggml");
+                        })
+                        .findFirst();
+                if (found.isPresent()) {
+                    return found;
+                }
+            } catch (IOException ignored) {
+                // Ignore unreadable cache dirs.
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<SttResultDto> tryRunWhisper(
+            AudioClip clip, String modelId, String requestedLang,
+            Map<String, String> settings, long startNanos) {
+        Optional<Path> modelPathOpt = findWhisperModel(settings);
+        if (modelPathOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        String cli = firstNonBlank(settings.get("whisperCliPath"), isWindows() ? "whisper-cli.exe" : "whisper-cli");
+        Path scratchWav = null;
+        try {
+            scratchWav = Files.createTempFile("khayalia-whisper-", ".wav");
+            WavIO.write(clip.atSampleRate(16_000), scratchWav);
+            List<String> command = new ArrayList<>(List.of(
+                    cli,
+                    "-m", modelPathOpt.get().toAbsolutePath().toString(),
+                    "-f", scratchWav.toAbsolutePath().toString(),
+                    "-nt",
+                    "--no-prints"));
+            if (requestedLang != null && !requestedLang.isBlank() && !"auto".equalsIgnoreCase(requestedLang)) {
+                command.add("-l");
+                command.add(requestedLang.trim());
+            }
+            Process process = new ProcessBuilder(command).start();
+            CompletableFuture<String> stdout = readStreamAsync(process.getInputStream());
+            CompletableFuture<String> stderr = readStreamAsync(process.getErrorStream());
+            if (!process.waitFor(90, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                LOG.warn("whisper.cpp STT timed out; falling back");
+                return Optional.empty();
+            }
+            if (process.exitValue() != 0) {
+                LOG.warn("whisper.cpp exited {}: {}", process.exitValue(), stderr.join().trim());
+                return Optional.empty();
+            }
+            String transcript = stdout.join().replaceAll("\\s+", " ").trim();
+            if (!transcript.isBlank()) {
+                return Optional.of(new SttResultDto(
+                        PROVIDER_ID,
+                        modelId,
+                        transcript,
+                        defaultLanguage(requestedLang),
+                        elapsedMillis(startNanos),
+                        List.of()));
+            }
+        } catch (Exception e) {
+            LOG.warn("whisper.cpp STT execution failed ({}); falling back", e.getMessage());
+        } finally {
+            if (scratchWav != null) {
+                try {
+                    Files.deleteIfExists(scratchWav);
+                } catch (IOException ignored) {
+                }
             }
         }
         return Optional.empty();

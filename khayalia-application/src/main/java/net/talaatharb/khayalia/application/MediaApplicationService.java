@@ -174,14 +174,57 @@ public class MediaApplicationService {
     }
 
     public SttResultDto transcribeAudio(SttRequest request) {
-        Map<String, String> settings = resolveProviderSettings(request.providerId());
-        byte[] audioBytes = null;
-        if (request.audioBase64() != null && !request.audioBase64().isBlank()) {
-            audioBytes = Base64.getDecoder().decode(stripDataUrl(request.audioBase64()));
-        } else if (request.assetVersionId() != null) {
-            audioBytes = studio.readAssetVersionBytes(request.assetVersionId());
+        String requestedProvider = request.providerId();
+        String requestedModel = request.modelId();
+        String requestedLanguage = request.language();
+        Map<String, String> mergedSettings = new LinkedHashMap<>();
+
+        // When using the shared dictation profile (or omitting providerId), resolve grouped STT settings first.
+        if (requestedProvider == null || requestedProvider.isBlank() || "stt-dictation".equalsIgnoreCase(requestedProvider)) {
+            var sttCfgOpt = repo.findProviderConfig("stt-dictation");
+            if (sttCfgOpt.isPresent()) {
+                var sttCfg = sttCfgOpt.get();
+                Map<String, String> sttMap = sttCfg.dto().settings() != null ? sttCfg.dto().settings() : Map.of();
+                String backendProvider = sttMap.getOrDefault("sttProvider", "local-audio");
+                requestedProvider = (backendProvider == null || backendProvider.isBlank()) ? "local-audio" : backendProvider.trim();
+                if (requestedModel == null || requestedModel.isBlank()) {
+                    requestedModel = sttCfg.dto().defaultModel();
+                }
+                if (requestedLanguage == null || requestedLanguage.isBlank()) {
+                    requestedLanguage = sttMap.get("language");
+                }
+                mergedSettings.putAll(resolveProviderSettings(requestedProvider));
+                mergedSettings.putAll(sttMap);
+                if (sttCfg.dto().endpointUrl() != null && !sttCfg.dto().endpointUrl().isBlank()) {
+                    mergedSettings.put("endpointUrl", sttCfg.dto().endpointUrl());
+                }
+                if (sttCfg.apiKey() != null && !sttCfg.apiKey().isBlank()) {
+                    mergedSettings.put("apiKey", sttCfg.apiKey());
+                }
+            } else {
+                requestedProvider = "local-audio";
+                mergedSettings.putAll(resolveProviderSettings(requestedProvider));
+            }
+        } else {
+            mergedSettings.putAll(resolveProviderSettings(requestedProvider));
         }
-        return audioFacade.transcribe(request, audioBytes, settings);
+
+        SttRequest effectiveRequest = new SttRequest(
+                request.projectId(),
+                requestedProvider,
+                requestedModel,
+                request.audioBase64(),
+                request.assetVersionId(),
+                requestedLanguage,
+                request.wordTimestamps());
+
+        byte[] audioBytes = null;
+        if (effectiveRequest.audioBase64() != null && !effectiveRequest.audioBase64().isBlank()) {
+            audioBytes = Base64.getDecoder().decode(stripDataUrl(effectiveRequest.audioBase64()));
+        } else if (effectiveRequest.assetVersionId() != null) {
+            audioBytes = studio.readAssetVersionBytes(effectiveRequest.assetVersionId());
+        }
+        return audioFacade.transcribe(effectiveRequest, audioBytes, mergedSettings);
     }
 
     private AudioResultDto finalizeAudioResult(UUID projectId, boolean saveAsAsset, String assetName, String promptOrText,

@@ -144,6 +144,7 @@
                             <Button text="external-llm" onAction="#onPresetExternalLlm"/>
                             <Button text="local-sdcpp" onAction="#onPresetLocalSdCpp"/>
                             <Button text="local-audio" onAction="#onPresetLocalAudio"/>
+                            <Button text="stt-dictation (Whisper)" onAction="#onPresetSttDictation"/>
                         </FlowPane>
                     </VBox>
 
@@ -214,6 +215,56 @@
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Button text="Save Provider Config" onAction="#onSaveProvider" styleClass="primary-action"/>
                             </HBox>
+
+                            <Separator/>
+
+                            <!-- Grouped Speech-to-Text (Whisper / Whistle Dictation) Settings -->
+                            <VBox spacing="8"
+                                  style="-fx-background-color: #F8FAFC; -fx-border-color: #D4DAE3; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 10;">
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <Label text="Dictation / Speech-to-Text (Whisper &amp; Whistle)" styleClass="subsection-title"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Label fx:id="sttStatusBadge" text="local-audio / whisper-cpp" styleClass="pill-badge"/>
+                                </HBox>
+                                <Label text="Used by the Dictate microphone buttons in Story &amp; Bible and Scenes &amp; Shots paragraph inputs."
+                                       wrapText="true"
+                                       style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+                                <GridPane hgap="10" vgap="6">
+                                    <columnConstraints>
+                                        <ColumnConstraints minWidth="115" prefWidth="125"/>
+                                        <ColumnConstraints hgrow="ALWAYS"/>
+                                    </columnConstraints>
+
+                                    <Label text="STT Backend:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                                    <ComboBox fx:id="sttProviderCombo" maxWidth="Infinity"
+                                              GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                                    <Label text="STT Model:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                                    <ComboBox fx:id="sttModelCombo" editable="true" maxWidth="Infinity"
+                                              GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                                    <Label text="Language:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="sttLanguageField" promptText="auto, en, ar, fr, de, es..."
+                                               GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                                    <Label text="Whisper CLI:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="sttWhisperCliField" promptText="whisper-cli (or full path to whisper-cli.exe)"
+                                               GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                                    <Label text="Whisper Model:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="sttWhisperModelField" promptText="~/.khayalia/models/audio/whisper/ggml-base.en.bin"
+                                               GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                                    <Label text="stt-tts MCP URL:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                                    <TextField fx:id="sttMcpBridgeUrlField" promptText="Optional: http://127.0.0.1:8790/mcp"
+                                               GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                                </GridPane>
+                                <HBox spacing="10" alignment="CENTER_LEFT">
+                                    <CheckBox fx:id="sttReplaceSelectionCheck" text="Replace selected text when dictating" selected="true"/>
+                                    <Region HBox.hgrow="ALWAYS"/>
+                                    <Button text="Save Dictation Settings" onAction="#onSaveSttSettings" styleClass="primary-action"/>
+                                </HBox>
+                            </VBox>
                         </VBox>
                     </ScrollPane>
                 </SplitPane>

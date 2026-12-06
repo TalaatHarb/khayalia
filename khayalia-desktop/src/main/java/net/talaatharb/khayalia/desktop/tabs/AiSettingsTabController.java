@@ -76,6 +76,16 @@ public class AiSettingsTabController implements StudioTabController {
     @FXML private TextArea providerSettingsArea;
     @FXML private CheckBox providerEnabledCheck;
 
+    // Grouped Dictation / STT (Whisper & Whistle) settings inside Model & API Providers
+    @FXML private Label sttStatusBadge;
+    @FXML private ComboBox<String> sttProviderCombo;
+    @FXML private ComboBox<String> sttModelCombo;
+    @FXML private TextField sttLanguageField;
+    @FXML private TextField sttWhisperCliField;
+    @FXML private TextField sttWhisperModelField;
+    @FXML private TextField sttMcpBridgeUrlField;
+    @FXML private CheckBox sttReplaceSelectionCheck;
+
     // Sub-tab 3: Server Capabilities & Agent MCP
     @FXML private Label serverUrlLabel;
     @FXML private Label deploymentModeLabel;
@@ -99,6 +109,14 @@ public class AiSettingsTabController implements StudioTabController {
 
         providerLocalityCombo.getItems().setAll(PROVIDER_LOCALITIES);
         providerLocalityCombo.setValue("LOCAL");
+
+        sttProviderCombo.getItems().setAll("local-audio", "external-http-audio");
+        sttProviderCombo.setValue("local-audio");
+        sttModelCombo.getItems().setAll("whisper-cpp", "whistle-stt", "whisper-1", "gpt-4o-mini-transcribe", "local-energy-stt");
+        sttModelCombo.setValue("whisper-cpp");
+        sttLanguageField.setText("auto");
+        sttWhisperCliField.setText("whisper-cli");
+        sttReplaceSelectionCheck.setSelected(true);
 
         proposalListView.setCellFactory(lv -> new ListCell<>() {
             @Override
@@ -401,6 +419,10 @@ public class AiSettingsTabController implements StudioTabController {
                 providers -> {
                     providerListView.getItems().setAll(providers);
                     providerCountBadge.setText(providers.size() + (providers.size() == 1 ? " Provider" : " Providers"));
+                    providers.stream()
+                            .filter(p -> "stt-dictation".equalsIgnoreCase(p.providerId()))
+                            .findFirst()
+                            .ifPresent(this::populateSttSettingsForm);
                     if (selectedId != null) {
                         providers.stream()
                                 .filter(p -> p.providerId().equals(selectedId))
@@ -512,6 +534,92 @@ public class AiSettingsTabController implements StudioTabController {
         );
     }
 
+    @FXML
+    private void onPresetSttDictation() {
+        Path defaultModel = Path.of(System.getProperty("user.home", "."), ".khayalia", "models", "audio", "whisper", "ggml-base.en.bin");
+        selectOrPresetProvider(
+                "stt-dictation",
+                "Dictation STT (Whisper / Whistle)",
+                "AUDIO",
+                "LOCAL",
+                "",
+                "whisper-cpp",
+                Map.of(
+                        "sttProvider", "local-audio",
+                        "language", "auto",
+                        "whisperCliPath", "whisper-cli",
+                        "whisperModelPath", defaultModel.toString(),
+                        "replaceSelection", "true"
+                ),
+                "Shared dictation STT profile used by Story & Scene microphone buttons. Set sttProvider=external-http-audio for OpenAI Whisper API."
+        );
+    }
+
+    private void populateSttSettingsForm(ProviderConfigDto cfg) {
+        if (cfg == null) return;
+        if (context != null) {
+            context.updateSttSettingsFromConfig(cfg);
+        }
+        Map<String, String> settings = cfg.settings() != null ? cfg.settings() : Map.of();
+        String backend = settings.getOrDefault("sttProvider", "local-audio");
+        if (!sttProviderCombo.getItems().contains(backend)) {
+            sttProviderCombo.getItems().add(backend);
+        }
+        sttProviderCombo.setValue(backend);
+        String model = cfg.defaultModel() != null && !cfg.defaultModel().isBlank() ? cfg.defaultModel() : "whisper-cpp";
+        sttModelCombo.setValue(model);
+        sttLanguageField.setText(settings.getOrDefault("language", "auto"));
+        sttWhisperCliField.setText(settings.getOrDefault("whisperCliPath", "whisper-cli"));
+        sttWhisperModelField.setText(settings.getOrDefault("whisperModelPath", ""));
+        sttMcpBridgeUrlField.setText(settings.getOrDefault("sttTtsMcpUrl", ""));
+        sttReplaceSelectionCheck.setSelected(Boolean.parseBoolean(settings.getOrDefault("replaceSelection", "true")));
+        sttStatusBadge.setText(backend + " / " + model);
+    }
+
+    @FXML
+    private void onSaveSttSettings() {
+        if (context == null) return;
+        String backend = sttProviderCombo.getValue() != null && !sttProviderCombo.getValue().isBlank()
+                ? sttProviderCombo.getValue().trim() : "local-audio";
+        String model = sttModelCombo.getEditor() != null && !sttModelCombo.getEditor().getText().isBlank()
+                ? sttModelCombo.getEditor().getText().trim()
+                : (sttModelCombo.getValue() != null ? sttModelCombo.getValue().trim() : "whisper-cpp");
+        String lang = trimToEmpty(sttLanguageField.getText());
+        if (lang.isEmpty()) lang = "auto";
+
+        Map<String, String> settings = new LinkedHashMap<>();
+        settings.put("sttProvider", backend);
+        settings.put("language", lang);
+        settings.put("replaceSelection", Boolean.toString(sttReplaceSelectionCheck.isSelected()));
+        String cli = trimToNull(sttWhisperCliField.getText());
+        if (cli != null) settings.put("whisperCliPath", cli);
+        String modelPath = trimToNull(sttWhisperModelField.getText());
+        if (modelPath != null) settings.put("whisperModelPath", modelPath);
+        String mcpUrl = trimToNull(sttMcpBridgeUrlField.getText());
+        if (mcpUrl != null) settings.put("sttTtsMcpUrl", mcpUrl);
+
+        String locality = "external-http-audio".equalsIgnoreCase(backend) ? "EXTERNAL" : "LOCAL";
+        SaveProviderConfigRequest req = new SaveProviderConfigRequest(
+                "stt-dictation",
+                "Dictation STT (Whisper / Whistle)",
+                "AUDIO",
+                locality,
+                null,
+                model,
+                null,
+                true,
+                settings
+        );
+
+        context.runAsync("Saving dictation STT settings...",
+                () -> context.client().saveProvider(req),
+                saved -> {
+                    populateSttSettingsForm(saved);
+                    onRefreshProviders();
+                    context.setStatus("Saved dictation STT settings (" + backend + " / " + model + ")");
+                });
+    }
+
     private void selectOrPresetProvider(
             String providerId,
             String displayName,
@@ -594,6 +702,9 @@ public class AiSettingsTabController implements StudioTabController {
                 () -> context.client().saveProvider(req),
                 saved -> {
                     providerApiKeyField.clear();
+                    if ("stt-dictation".equalsIgnoreCase(saved.providerId())) {
+                        populateSttSettingsForm(saved);
+                    }
                     onRefreshProviders();
                     onRefreshCapabilities();
                     context.setStatus("Saved provider '" + saved.providerId() + "'");

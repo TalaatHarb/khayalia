@@ -14,10 +14,12 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import net.talaatharb.khayalia.desktop.StudioContext;
 import net.talaatharb.khayalia.desktop.StudioTabController;
+import net.talaatharb.khayalia.desktop.audio.DictationControl;
 import net.talaatharb.khayalia.dto.ApiDtos.ProjectDetail;
 import net.talaatharb.khayalia.dto.ProductionDtos.CreateSceneRequest;
 import net.talaatharb.khayalia.dto.ProductionDtos.CreateShotRequest;
@@ -42,6 +44,8 @@ public class ScenesShotsTabController implements StudioTabController {
     @FXML private TextField sceneLocationField;
     @FXML private TextField sceneTimeField;
     @FXML private TextField sceneCharactersField;
+    @FXML private ProgressBar sceneSynopsisMeter;
+    @FXML private Button dictateSceneSynopsisButton;
     @FXML private TextArea sceneSynopsisArea;
 
     @FXML private Label shotCountBadge;
@@ -64,8 +68,14 @@ public class ScenesShotsTabController implements StudioTabController {
     @FXML private TextField briefMovementField;
     @FXML private TextField briefDurationField;
     @FXML private TextField briefAspectRatioField;
+    @FXML private ProgressBar briefNarrativeMeter;
+    @FXML private Button dictateBriefNarrativeButton;
     @FXML private TextArea briefNarrativeArea;
+    @FXML private ProgressBar briefVisualReqMeter;
+    @FXML private Button dictateBriefVisualReqButton;
     @FXML private TextArea briefVisualReqArea;
+    @FXML private ProgressBar briefContinuityMeter;
+    @FXML private Button dictateBriefContinuityButton;
     @FXML private TextArea briefContinuityArea;
     @FXML private Button saveBriefButton;
     @FXML private Button createStoryboardPanelButton;
@@ -133,6 +143,11 @@ public class ScenesShotsTabController implements StudioTabController {
 
         deleteSceneButton.setDisable(true);
         setShotEditorEnabled(false);
+
+        DictationControl.attach(() -> context, dictateSceneSynopsisButton, sceneSynopsisMeter, sceneSynopsisArea);
+        DictationControl.attach(() -> context, dictateBriefNarrativeButton, briefNarrativeMeter, briefNarrativeArea);
+        DictationControl.attach(() -> context, dictateBriefVisualReqButton, briefVisualReqMeter, briefVisualReqArea);
+        DictationControl.attach(() -> context, dictateBriefContinuityButton, briefContinuityMeter, briefContinuityArea);
     }
 
     @Override
@@ -299,6 +314,9 @@ public class ScenesShotsTabController implements StudioTabController {
         briefNarrativeArea.setDisable(!enabled);
         briefVisualReqArea.setDisable(!enabled);
         briefContinuityArea.setDisable(!enabled);
+        if (dictateBriefNarrativeButton != null) dictateBriefNarrativeButton.setDisable(!enabled);
+        if (dictateBriefVisualReqButton != null) dictateBriefVisualReqButton.setDisable(!enabled);
+        if (dictateBriefContinuityButton != null) dictateBriefContinuityButton.setDisable(!enabled);
         saveBriefButton.setDisable(!enabled);
         createStoryboardPanelButton.setDisable(!enabled);
     }

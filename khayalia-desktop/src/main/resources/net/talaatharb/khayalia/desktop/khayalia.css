@@ -193,6 +193,33 @@
     -fx-font-weight: bold;
 }
 
+.dictate-button {
+    -fx-background-color: #EDF1F7;
+    -fx-text-fill: #07152F;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 3 9 3 9;
+    -fx-font-size: 11.5px;
+    -fx-cursor: hand;
+}
+
+.dictate-button:hover {
+    -fx-background-color: #E2E8F0;
+    -fx-border-color: #07152F;
+}
+
+.dictate-button.recording {
+    -fx-background-color: #B91C1C;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #7F1D1D;
+    -fx-font-weight: bold;
+}
+
+.dictate-button.recording:hover {
+    -fx-background-color: #991B1B;
+}
+
 .studio-statusbar {
     -fx-background-color: #F3F5F8;
     -fx-border-color: #D4DAE3 transparent transparent transparent;

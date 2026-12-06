@@ -99,7 +99,8 @@ class AudioMediaFacadeTest {
                 LocalAudioCatalogProvider.MODEL_ENERGY_STT,
                 "kokoro-82m", "supertonic-3", "pocket-tts", "piper-en", "tiny-voca-ar",
                 "pocket-clone", "chatterbox-clone", "musicgen-small",
-                "stable-audio-music", "stable-audio-sfx", "whistle-stt",
+                "stable-audio-music", "stable-audio-sfx",
+                LocalAudioCatalogProvider.MODEL_WHISPER_CPP, "whistle-stt",
                 LocalAudioCatalogProvider.LOCAL_SYNTH_MODEL_ID,
                 "gpt-4o-mini-tts", "whisper-1", "external-voice-clone", "external-music-gen")));
 

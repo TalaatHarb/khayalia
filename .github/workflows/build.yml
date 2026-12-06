@@ -1,0 +1,113 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAVEN_ARGS: --batch-mode --no-transfer-progress
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }}, Java ${{ matrix.java }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        java: ['21', '25']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Verify
+        shell: pwsh
+        run: |
+          # dependency:list must run in the same invocation so sibling modules resolve from the reactor.
+          mvn clean verify dependency:list "-DincludeScope=runtime" "-DoutputFile=target/dependencies.txt" "-Dkhayalia.source-revision=${{ github.sha }}"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-${{ matrix.os }}-java${{ matrix.java }}
+          path: |
+            **/target/surefire-reports/*
+            **/target/dependencies.txt
+
+  package:
+    name: Package Windows portable
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Build client + local-server jar
+        id: build
+        shell: bash
+        run: |
+          mvn -Pbundle-local-server -pl khayalia-server,khayalia-mcp,khayalia-desktop -am -DskipTests -Dkhayalia.source-revision=${{ github.sha }} package
+          jar=$(ls khayalia-desktop/target/khayalia-desktop-*.jar | grep -v '\.original$' | head -n 1)
+          version=$(basename "$jar" .jar); version=${version#khayalia-desktop-}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build Windows portable zip
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          $version = $env:VERSION
+          ./.github/scripts/package-windows-portable.ps1 -Version $version `
+            -DesktopJar "khayalia-desktop/target/khayalia-desktop-$version.jar" -OutputDirectory target/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-packages
+          retention-days: 7
+          path: |
+            target/release/*.zip
+            khayalia-desktop/target/khayalia-desktop-*.jar
+            khayalia-server/target/khayalia-server-*.jar
+            khayalia-mcp/target/khayalia-mcp-*.jar
+            !**/target/*.jar.original
+
+  docker:
+    name: Docker image smoke test
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Build server jar and Docker context
+        run: |
+          mvn -pl khayalia-server -am -DskipTests -Dkhayalia.source-revision=${{ github.sha }} package
+          mkdir -p docker-context
+          jar=$(ls khayalia-server/target/khayalia-server-*.jar | grep -v '\.original$' | head -n 1)
+          cp "$jar" docker-context/khayalia-server.jar
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: docker-context
+          file: khayalia-server/Dockerfile
+          build-args: REVISION=${{ github.sha }}
+          load: true
+          tags: khayalia-server:smoke
+      - name: Smoke-test container
+        run: bash .github/scripts/smoke-test-server-image.sh khayalia-server:smoke

@@ -1,0 +1,208 @@
+name: Release
+
+# Publishes a GitHub release for tags such as v0.2.0 or v0.2.0-rc1 with:
+#   khayalia-desktop-<version>-<os>.jar           client + embedded local server (JavaFX natives per OS)
+#   khayalia-<version>-windows-portable.zip       jpackage app image with a bundled Java runtime
+#   khayalia-server-<version>.jar                 headless server for remote/shared deployments
+#   khayalia-mcp-<version>.jar                    MCP stdio bridge for AI agents
+#   khayalia-<version>-sbom.cdx.{json,xml}        CycloneDX SBOM of all runtime dependencies
+#   khayalia-<version>-THIRD-PARTY-NOTICES.txt    third-party licences grouped by licence
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MAVEN_ARGS: --batch-mode --no-transfer-progress
+
+jobs:
+  server:
+    name: Verify and package headless server
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Derive version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Set project version
+        run: mvn org.codehaus.mojo:versions-maven-plugin:2.18.0:set -DnewVersion=${{ steps.version.outputs.version }} -DgenerateBackupPoms=false -DprocessAllModules=true
+      - name: Verify (all tests)
+        run: mvn clean verify -Dkhayalia.source-revision=${{ github.sha }}
+      - name: SBOM and third-party licence notices
+        run: mvn org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party
+      - name: Collect server and MCP jars, SBOM and notices
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          cp "khayalia-server/target/khayalia-server-$VERSION.jar" dist/
+          cp "khayalia-mcp/target/khayalia-mcp-$VERSION.jar" dist/
+          cp target/khayalia-sbom.json "dist/khayalia-$VERSION-sbom.cdx.json"
+          cp target/khayalia-sbom.xml "dist/khayalia-$VERSION-sbom.cdx.xml"
+          cp target/generated-sources/license/THIRD-PARTY-NOTICES.txt "dist/khayalia-$VERSION-THIRD-PARTY-NOTICES.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-server
+          path: dist/*
+          if-no-files-found: error
+
+  desktop:
+    name: Package desktop (${{ matrix.label }})
+    needs: server
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux
+          - os: windows-latest
+            label: windows
+          - os: macos-latest
+            label: macos
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.server.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Set project version
+        shell: bash
+        run: mvn org.codehaus.mojo:versions-maven-plugin:2.18.0:set -DnewVersion=$VERSION -DgenerateBackupPoms=false -DprocessAllModules=true
+      - name: Build client + local-server jar
+        shell: bash
+        run: |
+          mvn -Pbundle-local-server -pl khayalia-server,khayalia-desktop -am -DskipTests -Dkhayalia.source-revision=${{ github.sha }} package
+          mkdir -p dist
+          cp "khayalia-desktop/target/khayalia-desktop-$VERSION.jar" "dist/khayalia-desktop-$VERSION-${{ matrix.label }}.jar"
+      - name: Build Windows portable zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./.github/scripts/package-windows-portable.ps1 -Version $env:VERSION `
+            -DesktopJar "khayalia-desktop/target/khayalia-desktop-$env:VERSION.jar" -OutputDirectory dist
+          Remove-Item -Recurse -Force dist/windows-portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  docker:
+    name: Docker image (headless server)
+    needs: server
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.server.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # Reuse the verified jar from the server job instead of rebuilding in a separate Maven run.
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-server
+          path: docker-context
+      - name: Prepare build context
+        run: |
+          cp "docker-context/khayalia-server-$VERSION.jar" docker-context/khayalia-server.jar
+          rm -f docker-context/khayalia-mcp-*.jar "docker-context/khayalia-server-$VERSION.jar" docker-context/*-sbom.* docker-context/*-THIRD-PARTY-NOTICES.txt
+          ls -l docker-context
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/khayalia-server
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image for smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: docker-context
+          file: khayalia-server/Dockerfile
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+          load: true
+          tags: khayalia-server:smoke
+      - name: Smoke-test container
+        run: bash .github/scripts/smoke-test-server-image.sh khayalia-server:smoke
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: docker-context
+          file: khayalia-server/Dockerfile
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  publish:
+    name: Publish GitHub release
+    needs: [server, desktop, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Khayalia Studio ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/*
+          body: |
+            **Desktop (client + local server)** - needs Java 21+:
+            `java -jar khayalia-desktop-${{ needs.server.outputs.version }}-<linux|windows|macos>.jar`
+            The desktop starts its embedded server on 127.0.0.1:8780 and keeps projects, media assets,
+            and a generated local API token in `~/.khayalia`.
+
+            **Windows portable** - no Java needed: unzip `khayalia-${{ needs.server.outputs.version }}-windows-portable.zip`
+            and run `KhayaliaStudio\KhayaliaStudio.exe`.
+
+            **Headless server** - `KHAYALIA_API_TOKEN=<32+ chars> java -jar khayalia-server-${{ needs.server.outputs.version }}.jar`,
+            then connect desktops with `--khayalia.server-url=... --khayalia.api-token=...`.
+
+            **MCP bridge** - `java -jar khayalia-mcp-${{ needs.server.outputs.version }}.jar` (see README).
+
+            **Supply chain** - `khayalia-${{ needs.server.outputs.version }}-sbom.cdx.json` (CycloneDX) lists every
+            runtime dependency; `...-THIRD-PARTY-NOTICES.txt` lists their licences.
+
+            **Docker** - `docker run -p 8780:8780 -e KHAYALIA_API_TOKEN=<32+ chars> -v khayalia-data:/data ghcr.io/${{ github.repository_owner }}/khayalia-server:${{ needs.server.outputs.version }}`

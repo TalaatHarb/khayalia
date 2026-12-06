@@ -2,8 +2,12 @@ package net.talaatharb.khayalia.desktop;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.xml.parsers.DocumentBuilderFactory;
+import net.talaatharb.khayalia.desktop.audio.DesktopAudioRecorder;
 import org.junit.jupiter.api.Test;
 
 class DesktopResourcesTest {
@@ -39,5 +43,24 @@ class DesktopResourcesTest {
         String token = LocalServer.ensureLocalToken();
         assertNotNull(token);
         assertTrue(token.length() >= 32, "Local API token must be at least 32 chars");
+    }
+
+    @Test
+    void audioRecorderResamplesAndEncodesValid16kHzMonoWav() {
+        int sourceRate = 48_000;
+        int sourceSamples = sourceRate / 2; // 0.5s
+        short[] sine = new short[sourceSamples];
+        for (int i = 0; i < sourceSamples; i++) {
+            sine[i] = (short) Math.round(12_000.0 * Math.sin(2.0 * Math.PI * 440.0 * i / sourceRate));
+        }
+        short[] resampled = DesktopAudioRecorder.resampleLinear(sine, sourceRate, DesktopAudioRecorder.TARGET_SAMPLE_RATE);
+        assertEquals(8_000, resampled.length, "0.5s at 48 kHz should resample to 8000 samples at 16 kHz");
+
+        byte[] wav = DesktopAudioRecorder.encodeMono16BitWav(resampled, DesktopAudioRecorder.TARGET_SAMPLE_RATE);
+        assertEquals(44 + resampled.length * 2, wav.length);
+        assertEquals("RIFF", new String(wav, 0, 4, StandardCharsets.US_ASCII));
+        assertEquals("WAVE", new String(wav, 8, 4, StandardCharsets.US_ASCII));
+        int sampleRateHeader = ByteBuffer.wrap(wav, 24, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        assertEquals(DesktopAudioRecorder.TARGET_SAMPLE_RATE, sampleRateHeader);
     }
 }

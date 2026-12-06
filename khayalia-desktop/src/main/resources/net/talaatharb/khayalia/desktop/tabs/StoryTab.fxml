@@ -51,7 +51,12 @@
             <TextField fx:id="entryTagsField" promptText="comma-separated tags (e.g. lead, hero-prop)" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
         </GridPane>
 
-        <Label text="Details:"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Details:"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <ProgressBar fx:id="entryDetailsMeter" prefWidth="64" prefHeight="10" progress="0"/>
+            <Button fx:id="dictateEntryDetailsButton" text="Dictate" styleClass="dictate-button"/>
+        </HBox>
         <TextArea fx:id="entryDetailsArea" prefRowCount="3" wrapText="true"
                   promptText="Detailed lore, visual traits, world rules, or style guidance..."/>
 
@@ -84,6 +89,8 @@
         <HBox spacing="8" alignment="CENTER_LEFT">
             <Label text="Title:" minWidth="42"/>
             <TextField fx:id="screenplayTitleField" HBox.hgrow="ALWAYS" promptText="Screenplay title..."/>
+            <ProgressBar fx:id="fountainMeter" prefWidth="72" prefHeight="10" progress="0"/>
+            <Button fx:id="dictateFountainButton" text="Dictate" styleClass="dictate-button"/>
         </HBox>
 
         <TextArea fx:id="fountainTextArea" VBox.vgrow="ALWAYS" wrapText="false"

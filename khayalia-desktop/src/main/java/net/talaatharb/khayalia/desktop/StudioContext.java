@@ -10,18 +10,26 @@ import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
 import net.talaatharb.khayalia.connector.StudioClient;
+import net.talaatharb.khayalia.desktop.audio.DesktopAudioRecorder;
 import net.talaatharb.khayalia.dto.ApiDtos.CapabilitiesResponse;
 import net.talaatharb.khayalia.dto.ApiDtos.ProjectDetail;
 import net.talaatharb.khayalia.dto.ApiDtos.ProjectSummary;
+import net.talaatharb.khayalia.dto.MediaDtos.ProviderConfigDto;
 
 /**
  * Shared client-side state and background task coordinator passed to every stage/tab controller.
  * All HTTP calls execute on a background thread pool; UI callbacks run on the JavaFX Application Thread.
  */
 public final class StudioContext implements AutoCloseable {
+    public record SttDictationSettings(String providerId, String modelId, String language, boolean replaceSelection) {
+        public static final SttDictationSettings DEFAULT =
+                new SttDictationSettings("local-audio", "whisper-cpp", "auto", true);
+    }
+
     private final StudioClient client;
     private final String serverUrl;
     private final boolean localManaged;
+    private final DesktopAudioRecorder audioRecorder = new DesktopAudioRecorder();
     private final ExecutorService executor = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "khayalia-ui-worker");
         t.setDaemon(true);
@@ -31,6 +39,7 @@ public final class StudioContext implements AutoCloseable {
     private volatile CapabilitiesResponse capabilities;
     private volatile List<ProjectSummary> projects = List.of();
     private volatile ProjectDetail currentProject;
+    private volatile SttDictationSettings sttSettings = SttDictationSettings.DEFAULT;
 
     private final List<Consumer<List<ProjectSummary>>> projectsListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<ProjectDetail>> projectListeners = new CopyOnWriteArrayList<>();
@@ -64,6 +73,31 @@ public final class StudioContext implements AutoCloseable {
 
     public ProjectDetail currentProject() {
         return currentProject;
+    }
+
+    public DesktopAudioRecorder audioRecorder() {
+        return audioRecorder;
+    }
+
+    public SttDictationSettings sttSettings() {
+        return sttSettings;
+    }
+
+    public String activeSttSummary() {
+        SttDictationSettings s = sttSettings;
+        return s.providerId() + " / " + s.modelId() + " [" + s.language() + "]";
+    }
+
+    public void updateSttSettingsFromConfig(ProviderConfigDto cfg) {
+        if (cfg == null) return;
+        var map = cfg.settings() != null ? cfg.settings() : java.util.Map.<String, String>of();
+        String prov = map.getOrDefault("sttProvider", "local-audio");
+        if (prov == null || prov.isBlank()) prov = "local-audio";
+        String model = cfg.defaultModel() != null && !cfg.defaultModel().isBlank() ? cfg.defaultModel() : "whisper-cpp";
+        String lang = map.getOrDefault("language", "auto");
+        if (lang == null || lang.isBlank()) lang = "auto";
+        boolean replace = Boolean.parseBoolean(map.getOrDefault("replaceSelection", "true"));
+        this.sttSettings = new SttDictationSettings(prov, model, lang, replace);
     }
 
     public UUID currentProjectId() {
@@ -114,6 +148,14 @@ public final class StudioContext implements AutoCloseable {
     public void bootstrap() {
         runAsync("Loading Khayalia Studio workspace...", () -> {
             capabilities = client.capabilities();
+            try {
+                client.listProviders().stream()
+                        .filter(p -> "stt-dictation".equalsIgnoreCase(p.providerId()))
+                        .findFirst()
+                        .ifPresent(this::updateSttSettingsFromConfig);
+            } catch (Exception ignored) {
+                // Keep default dictation settings if provider list is unavailable.
+            }
             List<ProjectSummary> list = client.listProjects();
             ProjectDetail first = list.isEmpty() ? client.createSampleProject() : client.getProject(list.get(0).id());
             if (list.isEmpty()) {
@@ -185,6 +227,7 @@ public final class StudioContext implements AutoCloseable {
 
     @Override
     public void close() {
+        audioRecorder.cancel();
         executor.shutdownNow();
     }
 }

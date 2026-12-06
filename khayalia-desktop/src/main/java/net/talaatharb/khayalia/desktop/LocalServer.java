@@ -1,6 +1,7 @@
 package net.talaatharb.khayalia.desktop;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -8,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,14 +22,13 @@ import lombok.extern.slf4j.Slf4j;
  * Manages the default local-only khayalia-server lifecycle (modeled on expanse-design's LocalServer):
  * - Reuses an already-running local server if reachable.
  * - Otherwise auto-provisions a 64-char hex bearer token in ~/.khayalia/local-api-token and spawns khayalia-server.
+ * - Extracts the embedded /local-server/khayalia-server.jar resource when launched from a release/portable package.
  * - Stops the child process cleanly when the desktop app closes.
  */
 @Slf4j
 public final class LocalServer implements AutoCloseable {
     public static final String DEFAULT_LOCAL_URL = "http://127.0.0.1:8780";
-    private static final Path DATA_DIR = Path.of(System.getProperty("user.home"), ".khayalia");
-    private static final Path TOKEN_FILE = DATA_DIR.resolve("local-api-token");
-    private static final Path LOG_FILE = DATA_DIR.resolve("local-server.log");
+    private static final String EMBEDDED_SERVER_RESOURCE = "/local-server/khayalia-server.jar";
 
     private final String baseUrl;
     private final String apiToken;
@@ -37,6 +38,14 @@ public final class LocalServer implements AutoCloseable {
         this.baseUrl = baseUrl;
         this.apiToken = apiToken;
         this.process = process;
+    }
+
+    public static Path resolveDataDir() {
+        String override = firstNonBlank(System.getProperty("khayalia.data-dir"),
+                System.getenv("KHAYALIA_DATA_DIR"), "");
+        return override.isBlank()
+                ? Path.of(System.getProperty("user.home"), ".khayalia")
+                : Path.of(override);
     }
 
     public String baseUrl() {
@@ -53,8 +62,10 @@ public final class LocalServer implements AutoCloseable {
 
     public static LocalServer connectOrStart(Consumer<String> statusCallback) {
         String configuredUrl = firstNonBlank(System.getProperty("khayalia.server.url"),
+                System.getProperty("khayalia.server-url"),
                 System.getenv("KHAYALIA_SERVER_URL"), DEFAULT_LOCAL_URL);
         String configuredToken = firstNonBlank(System.getProperty("khayalia.api.token"),
+                System.getProperty("khayalia.api-token"),
                 System.getenv("KHAYALIA_API_TOKEN"), "");
 
         URI uri = URI.create(configuredUrl);
@@ -68,23 +79,25 @@ public final class LocalServer implements AutoCloseable {
             return new LocalServer(configuredUrl, configuredToken, null);
         }
 
-        String token = configuredToken.isBlank() ? ensureLocalToken() : configuredToken;
+        Path dataDir = resolveDataDir();
+        Path logFile = dataDir.resolve("local-server.log");
+        String token = configuredToken.isBlank() ? ensureLocalToken(dataDir) : configuredToken;
         if (isHealthy(configuredUrl)) {
             notify(statusCallback, "Connected to running local server at " + configuredUrl);
             return new LocalServer(configuredUrl, token, null);
         }
 
-        Path serverJar = locateServerJar();
+        Path serverJar = locateServerJar(dataDir);
         if (serverJar == null) {
             throw new IllegalStateException(
                     "Could not find khayalia-server JAR and no server is running at " + configuredUrl
-                            + ". Run 'mvn package -DskipTests' first or start khayalia-server manually.");
+                            + ". Run 'mvn package -Pbundle-local-server -DskipTests' first or start khayalia-server manually.");
         }
 
         int port = uri.getPort() > 0 ? uri.getPort() : 8780;
         notify(statusCallback, "Starting local Khayalia server on 127.0.0.1:" + port + "...");
         try {
-            Files.createDirectories(DATA_DIR);
+            Files.createDirectories(dataDir);
             String javaBin = Path.of(System.getProperty("java.home"), "bin",
                     System.getProperty("os.name", "").toLowerCase().contains("win") ? "java.exe" : "java").toString();
 
@@ -93,21 +106,21 @@ public final class LocalServer implements AutoCloseable {
             cmd.add("-Dserver.address=127.0.0.1");
             cmd.add("-Dserver.port=" + port);
             cmd.add("-Dkhayalia.api-token=" + token);
-            cmd.add("-Dkhayalia.data-dir=" + DATA_DIR);
+            cmd.add("-Dkhayalia.data-dir=" + dataDir.toAbsolutePath());
             cmd.add("-jar");
             cmd.add(serverJar.toAbsolutePath().toString());
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectErrorStream(true);
-            pb.redirectOutput(LOG_FILE.toFile());
+            pb.redirectOutput(logFile.toFile());
             Process proc = pb.start();
 
             long deadline = System.currentTimeMillis() + 45_000;
             while (System.currentTimeMillis() < deadline) {
                 if (!proc.isAlive()) {
-                    String tail = Files.exists(LOG_FILE) ? Files.readString(LOG_FILE) : "";
+                    String tail = Files.exists(logFile) ? Files.readString(logFile) : "";
                     throw new IllegalStateException("Local khayalia-server exited early (code " + proc.exitValue()
-                            + "). Check " + LOG_FILE + "\n" + tail.substring(Math.max(0, tail.length() - 800)));
+                            + "). Check " + logFile + "\n" + tail.substring(Math.max(0, tail.length() - 800)));
                 }
                 if (isHealthy(configuredUrl)) {
                     notify(statusCallback, "Local Khayalia server ready on " + configuredUrl);
@@ -116,7 +129,7 @@ public final class LocalServer implements AutoCloseable {
                 Thread.sleep(350);
             }
             proc.destroyForcibly();
-            throw new IllegalStateException("Timed out waiting for local server at " + configuredUrl + ". See " + LOG_FILE);
+            throw new IllegalStateException("Timed out waiting for local server at " + configuredUrl + ". See " + logFile);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while starting local Khayalia server", e);
@@ -126,10 +139,15 @@ public final class LocalServer implements AutoCloseable {
     }
 
     public static String ensureLocalToken() {
+        return ensureLocalToken(resolveDataDir());
+    }
+
+    public static String ensureLocalToken(Path dataDir) {
+        Path tokenFile = dataDir.resolve("local-api-token");
         try {
-            Files.createDirectories(DATA_DIR);
-            if (Files.exists(TOKEN_FILE)) {
-                String existing = Files.readString(TOKEN_FILE, StandardCharsets.UTF_8).trim();
+            Files.createDirectories(dataDir);
+            if (Files.exists(tokenFile)) {
+                String existing = Files.readString(tokenFile, StandardCharsets.UTF_8).trim();
                 if (existing.length() >= 32) {
                     return existing;
                 }
@@ -137,14 +155,14 @@ public final class LocalServer implements AutoCloseable {
             byte[] random = new byte[32];
             new SecureRandom().nextBytes(random);
             String token = HexFormat.of().formatHex(random);
-            Files.writeString(TOKEN_FILE, token, StandardCharsets.UTF_8);
+            Files.writeString(tokenFile, token, StandardCharsets.UTF_8);
             return token;
         } catch (IOException e) {
-            throw new IllegalStateException("Failed to provision local API token at " + TOKEN_FILE, e);
+            throw new IllegalStateException("Failed to provision local API token at " + tokenFile, e);
         }
     }
 
-    private static Path locateServerJar() {
+    private static Path locateServerJar(Path dataDir) {
         String explicit = firstNonBlank(System.getProperty("khayalia.server.jar"),
                 System.getenv("KHAYALIA_SERVER_JAR"), "");
         if (!explicit.isBlank() && Files.isRegularFile(Path.of(explicit))) {
@@ -154,6 +172,8 @@ public final class LocalServer implements AutoCloseable {
         List<Path> candidates = List.of(
                 cwd.resolve("khayalia-server").resolve("target"),
                 cwd.resolve("..").resolve("khayalia-server").resolve("target"),
+                cwd.resolve("khayalia-desktop").resolve("target").resolve("classes").resolve("local-server"),
+                cwd.resolve("target").resolve("classes").resolve("local-server"),
                 cwd.resolve("khayalia-desktop").resolve("target").resolve("bundled-server"),
                 cwd.resolve("target").resolve("bundled-server"),
                 cwd.resolve("bundled-server")
@@ -171,6 +191,17 @@ public final class LocalServer implements AutoCloseable {
                 }
             } catch (IOException ignored) {
             }
+        }
+        try (InputStream embedded = LocalServer.class.getResourceAsStream(EMBEDDED_SERVER_RESOURCE)) {
+            if (embedded != null) {
+                Path cacheDir = dataDir.resolve("cache");
+                Files.createDirectories(cacheDir);
+                Path extracted = cacheDir.resolve("khayalia-server.jar");
+                Files.copy(embedded, extracted, StandardCopyOption.REPLACE_EXISTING);
+                return extracted;
+            }
+        } catch (IOException e) {
+            log.warn("Could not extract embedded local server jar", e);
         }
         return null;
     }

@@ -24,6 +24,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.stage.FileChooser;
@@ -31,6 +32,7 @@ import javafx.stage.Window;
 import javafx.util.StringConverter;
 import net.talaatharb.khayalia.desktop.StudioContext;
 import net.talaatharb.khayalia.desktop.StudioTabController;
+import net.talaatharb.khayalia.desktop.audio.DictationControl;
 import net.talaatharb.khayalia.dto.ApiDtos.ProjectDetail;
 import net.talaatharb.khayalia.dto.ProductionDtos.CreateSceneRequest;
 import net.talaatharb.khayalia.dto.ProductionDtos.SceneDto;
@@ -62,6 +64,8 @@ public class StoryTabController implements StudioTabController {
     @FXML private TextField entryNameField;
     @FXML private TextField entrySummaryField;
     @FXML private TextField entryTagsField;
+    @FXML private ProgressBar entryDetailsMeter;
+    @FXML private Button dictateEntryDetailsButton;
     @FXML private TextArea entryDetailsArea;
     @FXML private TextArea entryAttributesArea;
     @FXML private Button updateBibleButton;
@@ -70,6 +74,8 @@ public class StoryTabController implements StudioTabController {
     @FXML private Label revisionBadge;
     @FXML private ComboBox<ScreenplayRevisionDto> revisionSelector;
     @FXML private TextField screenplayTitleField;
+    @FXML private ProgressBar fountainMeter;
+    @FXML private Button dictateFountainButton;
     @FXML private TextArea fountainTextArea;
     @FXML private TextField changeSummaryField;
     @FXML private CheckBox approveRevisionCheck;
@@ -148,6 +154,8 @@ public class StoryTabController implements StudioTabController {
         });
 
         updateBibleSelectionButtons(null);
+        DictationControl.attach(() -> context, dictateEntryDetailsButton, entryDetailsMeter, entryDetailsArea);
+        DictationControl.attach(() -> context, dictateFountainButton, fountainMeter, fountainTextArea);
     }
 
     @Override

@@ -29,6 +29,7 @@
         <ikonli.version>12.4.0</ikonli.version>
         <onnxruntime.version>1.23.1</onnxruntime.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <khayalia.source-revision>development</khayalia.source-revision>
     </properties>
     <modules>
         <module>khayalia-dto</module>
@@ -116,6 +117,31 @@
                     <version>3.9.0</version>
                 </plugin>
                 <plugin>
+                    <!-- Release SBOM: mvn org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -->
+                    <groupId>org.cyclonedx</groupId>
+                    <artifactId>cyclonedx-maven-plugin</artifactId>
+                    <version>2.9.1</version>
+                    <configuration>
+                        <projectType>application</projectType>
+                        <outputFormat>all</outputFormat>
+                        <outputName>khayalia-sbom</outputName>
+                        <includeTestScope>false</includeTestScope>
+                        <includeProvidedScope>false</includeProvidedScope>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <!-- Third-party licence notices: mvn org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party -->
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>license-maven-plugin</artifactId>
+                    <version>2.5.0</version>
+                    <configuration>
+                        <thirdPartyFilename>THIRD-PARTY-NOTICES.txt</thirdPartyFilename>
+                        <excludedScopes>test,provided,system</excludedScopes>
+                        <excludedGroups>^net\.talaatharb</excludedGroups>
+                        <fileTemplate>/org/codehaus/mojo/license/third-party-file-groupByLicense.ftl</fileTemplate>
+                    </configuration>
+                </plugin>
+                <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <configuration>
@@ -171,6 +197,20 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                        <manifestEntries>
+                            <Source-Revision>${khayalia.source-revision}</Source-Revision>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
             </plugin>
         </plugins>
     </build>

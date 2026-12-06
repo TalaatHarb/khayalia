@@ -52,7 +52,12 @@
             <TextField fx:id="sceneCharactersField" promptText="comma-separated names" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
         </GridPane>
 
-        <Label text="Synopsis:"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Synopsis:"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <ProgressBar fx:id="sceneSynopsisMeter" prefWidth="60" prefHeight="10" progress="0"/>
+            <Button fx:id="dictateSceneSynopsisButton" text="Dictate" styleClass="dictate-button"/>
+        </HBox>
         <TextArea fx:id="sceneSynopsisArea" prefRowCount="3" wrapText="true" promptText="Scene summary and narrative beats..."/>
 
         <HBox spacing="8" alignment="CENTER_LEFT">
@@ -170,15 +175,30 @@
                 <TextField fx:id="briefAspectRatioField" promptText="16:9" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
             </GridPane>
 
-            <Label text="Narrative Purpose:"/>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="Narrative Purpose:"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <ProgressBar fx:id="briefNarrativeMeter" prefWidth="60" prefHeight="10" progress="0"/>
+                <Button fx:id="dictateBriefNarrativeButton" text="Dictate" styleClass="dictate-button"/>
+            </HBox>
             <TextArea fx:id="briefNarrativeArea" prefRowCount="3" wrapText="true"
                       promptText="What story beat or emotion must this shot convey?"/>
 
-            <Label text="Visual Requirements (comma or newline separated):"/>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="Visual Requirements (comma or newline separated):"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <ProgressBar fx:id="briefVisualReqMeter" prefWidth="60" prefHeight="10" progress="0"/>
+                <Button fx:id="dictateBriefVisualReqButton" text="Dictate" styleClass="dictate-button"/>
+            </HBox>
             <TextArea fx:id="briefVisualReqArea" prefRowCount="3" wrapText="true"
                       promptText="Golden lantern key light, Volumetric dust, Shallow DOF"/>
 
-            <Label text="Continuity Notes:"/>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="Continuity Notes:"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <ProgressBar fx:id="briefContinuityMeter" prefWidth="60" prefHeight="10" progress="0"/>
+                <Button fx:id="dictateBriefContinuityButton" text="Dictate" styleClass="dictate-button"/>
+            </HBox>
             <TextArea fx:id="briefContinuityArea" prefRowCount="3" wrapText="true"
                       promptText="Wardrobe, prop positions, lighting direction, eyelines..."/>
 

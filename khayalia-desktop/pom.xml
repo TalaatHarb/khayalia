@@ -87,12 +87,21 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>net.talaatharb.khayalia.desktop.DesktopLauncher</mainClass>
+                    <runtimePathOption>CLASSPATH</runtimePathOption>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>net.talaatharb.khayalia.desktop.DesktopLauncher</mainClass>
                 </configuration>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
+        <!-- Release packaging: embeds khayalia-server boot jar so one desktop jar runs client + local server. -->
         <profile>
             <id>bundle-local-server</id>
             <build>
@@ -102,8 +111,8 @@
                         <artifactId>maven-dependency-plugin</artifactId>
                         <executions>
                             <execution>
-                                <id>copy-local-server-jar</id>
-                                <phase>package</phase>
+                                <id>embed-local-server</id>
+                                <phase>prepare-package</phase>
                                 <goals>
                                     <goal>copy</goal>
                                 </goals>
@@ -116,7 +125,7 @@
                                             <destFileName>khayalia-server.jar</destFileName>
                                         </artifactItem>
                                     </artifactItems>
-                                    <outputDirectory>${project.build.directory}/bundled-server</outputDirectory>
+                                    <outputDirectory>${project.build.outputDirectory}/local-server</outputDirectory>
                                 </configuration>
                             </execution>
                         </executions>
