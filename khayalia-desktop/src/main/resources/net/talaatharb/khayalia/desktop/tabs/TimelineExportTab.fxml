@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.canvas.Canvas?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.tabs.TimelineExportTabController">
+
+    <!-- Top Toolbar: Timeline Settings, Save & Export Controls -->
+    <top>
+        <VBox spacing="8">
+            <padding>
+                <Insets top="10" right="14" bottom="8" left="14"/>
+            </padding>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Timeline Assembly &amp; Export" styleClass="section-title"/>
+                <Label fx:id="timelineStatsBadge" text="v0 • 0 clips • 0.0s" styleClass="pill-badge"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Save Timeline" onAction="#onSaveTimeline" styleClass="primary-action"/>
+                <Button text="Export Portable ZIP" onAction="#onExportPortableZip"/>
+            </HBox>
+
+            <HBox spacing="8" alignment="CENTER_LEFT"
+                  style="-fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1; -fx-border-radius: 4; -fx-background-radius: 4;">
+                <padding>
+                    <Insets top="6" right="10" bottom="6" left="10"/>
+                </padding>
+                <Label text="FPS:"/>
+                <TextField fx:id="fpsField" text="24.0" prefWidth="58"/>
+                <Label text="Width:"/>
+                <TextField fx:id="widthField" text="1280" prefWidth="65"/>
+                <Label text="Height:"/>
+                <TextField fx:id="heightField" text="720" prefWidth="65"/>
+                <Separator orientation="VERTICAL"/>
+                <Label text="Export Format:"/>
+                <ComboBox fx:id="exportFormatCombo" prefWidth="145"/>
+                <Button text="Export Timeline" onAction="#onExportTimeline" styleClass="primary-action"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Auto-Assemble from Approved Takes &amp; Audio" onAction="#onAutoAssemble"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <!-- Center: Visual Multi-Track Canvas + Bottom Clip Editor & Export Log -->
+    <center>
+        <SplitPane orientation="VERTICAL" dividerPositions="0.38">
+            <!-- Visual Multi-Track Timeline Preview -->
+            <VBox spacing="4">
+                <padding>
+                    <Insets top="4" right="14" bottom="6" left="14"/>
+                </padding>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Visual Multi-Track Timeline" styleClass="subsection-title"/>
+                    <Label text="(Click any block to select it in the clip editor)"
+                           style="-fx-text-fill: #64748B; -fx-font-size: 11.5px;"/>
+                </HBox>
+                <ScrollPane fx:id="timelineScrollPane" fitToHeight="true" VBox.vgrow="ALWAYS"
+                            style="-fx-background-color: #0F172A; -fx-border-color: #CBD5E1;">
+                    <content>
+                        <Canvas fx:id="timelineCanvas" width="960" height="205"/>
+                    </content>
+                </ScrollPane>
+            </VBox>
+
+            <!-- Bottom: Clip Table + Add Clip Form + Export Output Log -->
+            <SplitPane dividerPositions="0.68">
+                <VBox spacing="8">
+                    <padding>
+                        <Insets top="8" right="8" bottom="10" left="14"/>
+                    </padding>
+
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="Timeline Clips" styleClass="subsection-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="removeClipButton" text="Remove Selected Clip"
+                                onAction="#onRemoveSelectedClip" disable="true"/>
+                        <Button text="Clear All" onAction="#onClearClips"/>
+                    </HBox>
+
+                    <TableView fx:id="clipsTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="clipTrackCol" text="Track" prefWidth="58"/>
+                            <TableColumn fx:id="clipTypeCol" text="Media Type" prefWidth="82"/>
+                            <TableColumn fx:id="clipLabelCol" text="Label" prefWidth="165"/>
+                            <TableColumn fx:id="clipStartCol" text="Start (s)" prefWidth="70"/>
+                            <TableColumn fx:id="clipDurationCol" text="Dur (s)" prefWidth="70"/>
+                            <TableColumn fx:id="clipSourceCol" text="Source" prefWidth="140"/>
+                            <TableColumn fx:id="clipNotesCol" text="Subtitle / Notes" prefWidth="150"/>
+                        </columns>
+                        <placeholder>
+                            <Label text="No timeline clips yet. Add clips below or click Auto-Assemble."/>
+                        </placeholder>
+                    </TableView>
+
+                    <!-- Add Clip Form -->
+                    <VBox spacing="6"
+                          style="-fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1; -fx-border-radius: 4; -fx-background-radius: 4;">
+                        <padding>
+                            <Insets top="8" right="10" bottom="8" left="10"/>
+                        </padding>
+                        <Label text="Add Clip" styleClass="subsection-title"/>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Track:"/>
+                            <ComboBox fx:id="clipTrackCombo" prefWidth="76"/>
+                            <Label text="Type:"/>
+                            <ComboBox fx:id="clipMediaTypeCombo" prefWidth="98"/>
+                            <Label text="Shot:"/>
+                            <ComboBox fx:id="clipShotCombo" prefWidth="170" promptText="Optional shot..."/>
+                            <Label text="Asset Ver:"/>
+                            <ComboBox fx:id="clipAssetVersionCombo" prefWidth="195" promptText="Optional media..."/>
+                        </HBox>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Label:"/>
+                            <TextField fx:id="clipLabelField" prefWidth="165" promptText="Clip label"/>
+                            <Label text="Start (s):"/>
+                            <TextField fx:id="clipStartField" prefWidth="64" text="0.0"/>
+                            <Label text="Dur (s):"/>
+                            <TextField fx:id="clipDurationField" prefWidth="64" text="4.0"/>
+                            <Label text="Subtitle/Note:"/>
+                            <TextField fx:id="clipSubtitleField" promptText="Optional subtitle or transition note"
+                                       HBox.hgrow="ALWAYS"/>
+                            <Button text="Add Clip" onAction="#onAddClip" styleClass="primary-action"/>
+                        </HBox>
+                    </VBox>
+                </VBox>
+
+                <!-- Export Output Log -->
+                <VBox spacing="6">
+                    <padding>
+                        <Insets top="8" right="14" bottom="10" left="8"/>
+                    </padding>
+                    <Label text="Export Output Log" styleClass="subsection-title"/>
+                    <TextArea fx:id="exportLogArea" editable="false" wrapText="true"
+                              promptText="Exported timeline files, portable ZIP archives, sizes, and notes will appear here..."
+                              VBox.vgrow="ALWAYS"/>
+                </VBox>
+            </SplitPane>
+        </SplitPane>
+    </center>
+</BorderPane>

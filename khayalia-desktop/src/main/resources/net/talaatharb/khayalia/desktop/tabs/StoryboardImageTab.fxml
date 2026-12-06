@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.tabs.StoryboardImageTabController">
+
+    <center>
+        <SplitPane dividerPositions="0.24, 0.62">
+            <!-- LEFT COLUMN: Storyboard Panels -->
+            <VBox spacing="8" minWidth="230" prefWidth="260">
+                <padding>
+                    <Insets top="12" right="10" bottom="12" left="12"/>
+                </padding>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Storyboard Panels" styleClass="section-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="panelCountBadge" text="0" styleClass="pill-badge"/>
+                </HBox>
+                <HBox spacing="6" alignment="CENTER_LEFT">
+                    <Button text="+ New Panel" onAction="#onNewPanel" styleClass="primary-action" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                </HBox>
+                <ListView fx:id="panelListView" VBox.vgrow="ALWAYS"/>
+                <Label fx:id="selectedPanelHintLabel"
+                       text="Select a panel to load its prompt and preview its linked image."
+                       wrapText="true"
+                       style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+            </VBox>
+
+            <!-- CENTER COLUMN: Image Generation & Editing Controls -->
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
+                <VBox spacing="10" minWidth="360">
+                    <padding>
+                        <Insets top="12" right="14" bottom="14" left="14"/>
+                    </padding>
+
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="Image Studio" styleClass="section-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="modelLocalityBadge" text="LOCAL" styleClass="pill-badge"/>
+                    </HBox>
+
+                    <!-- Provider / Model Bar -->
+                    <VBox spacing="4">
+                        <Label text="Provider &amp; Model" styleClass="subsection-title"/>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <ComboBox fx:id="modelComboBox" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="Select image model..."/>
+                            <Button text="Refresh Models" onAction="#onRefreshModels"/>
+                        </HBox>
+                        <Label fx:id="modelNotesLabel" text="" wrapText="true" style="-fx-text-fill: #475569; -fx-font-size: 11px;"/>
+                    </VBox>
+
+                    <Separator/>
+
+                    <!-- Prompt & Common Parameters -->
+                    <VBox spacing="6">
+                        <Label text="Prompt" styleClass="subsection-title"/>
+                        <TextArea fx:id="promptTextArea"
+                                  prefRowCount="4"
+                                  wrapText="true"
+                                  promptText="Describe the frame, composition, lighting, mood, camera lens..."/>
+                        <Label text="Negative Prompt"/>
+                        <TextField fx:id="negativePromptField"
+                                   promptText="Optional elements to avoid (e.g. blurry, watermark, extra limbs)"/>
+                    </VBox>
+
+                    <GridPane hgap="10" vgap="8">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="90" prefWidth="105"/>
+                            <ColumnConstraints hgrow="ALWAYS" minWidth="100"/>
+                            <ColumnConstraints minWidth="90" prefWidth="105"/>
+                            <ColumnConstraints hgrow="ALWAYS" minWidth="100"/>
+                        </columnConstraints>
+
+                        <Label text="Width:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="widthComboBox" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                        <Label text="Height:" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <ComboBox fx:id="heightComboBox" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+
+                        <Label text="Steps:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <Spinner fx:id="stepsSpinner" editable="true" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                        <Label text="Guidance Scale:" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                        <Spinner fx:id="guidanceSpinner" editable="true" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+
+                        <Label text="Seed (-1=rand):" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <TextField fx:id="seedField" text="-1" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                        <Label text="Asset Category:" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                        <ComboBox fx:id="assetCategoryComboBox" maxWidth="Infinity" GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+
+                        <Label text="Asset Name:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="assetNameField"
+                                   promptText="e.g. Panel 01 Concept"
+                                   GridPane.rowIndex="3" GridPane.columnIndex="1" GridPane.columnSpan="3"/>
+                    </GridPane>
+
+                    <HBox spacing="16" alignment="CENTER_LEFT">
+                        <CheckBox fx:id="saveAsAssetCheck" text="Save as Project Asset" selected="true"/>
+                        <CheckBox fx:id="attachToPanelCheck" text="Attach to Selected Storyboard Panel" selected="true"/>
+                    </HBox>
+
+                    <!-- Generate vs Edit Mode TabPane -->
+                    <TabPane fx:id="modeTabPane" tabClosingPolicy="UNAVAILABLE">
+                        <Tab fx:id="generateModeTab" text="Generate (Text-to-Image)">
+                            <VBox spacing="10">
+                                <padding>
+                                    <Insets top="10" right="8" bottom="8" left="8"/>
+                                </padding>
+                                <Label text="Generate a new concept frame or storyboard image from the prompt and parameters above."
+                                       wrapText="true"
+                                       style="-fx-text-fill: #475569; -fx-font-size: 12px;"/>
+                                <HBox spacing="8" alignment="CENTER_RIGHT">
+                                    <Button fx:id="generateButton"
+                                            text="Generate Image"
+                                            onAction="#onGenerateImage"
+                                            styleClass="primary-action"
+                                            prefHeight="34"
+                                            minWidth="160"/>
+                                </HBox>
+                            </VBox>
+                        </Tab>
+
+                        <Tab fx:id="editModeTab" text="Edit (IMG2IMG / INPAINT / INSTRUCTION)">
+                            <VBox spacing="10">
+                                <padding>
+                                    <Insets top="10" right="8" bottom="8" left="8"/>
+                                </padding>
+
+                                <GridPane hgap="10" vgap="8">
+                                    <columnConstraints>
+                                        <ColumnConstraints minWidth="95" prefWidth="110"/>
+                                        <ColumnConstraints hgrow="ALWAYS"/>
+                                    </columnConstraints>
+
+                                    <Label text="Edit Mode:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                                    <ComboBox fx:id="editModeComboBox" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                                    <Label text="Strength:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                                    <HBox spacing="8" alignment="CENTER_LEFT" GridPane.rowIndex="1" GridPane.columnIndex="1">
+                                        <Slider fx:id="strengthSlider" min="0.05" max="1.0" value="0.65"
+                                                majorTickUnit="0.25" showTickMarks="true" HBox.hgrow="ALWAYS"/>
+                                        <Label fx:id="strengthValueLabel" text="0.65" minWidth="38" styleClass="pill-badge"/>
+                                    </HBox>
+                                </GridPane>
+
+                                <VBox spacing="5">
+                                    <Label text="Input Image" styleClass="subsection-title"/>
+                                    <HBox spacing="8" alignment="CENTER_LEFT">
+                                        <Button text="Use Current Preview as Input" onAction="#onUseCurrentPreviewAsInput"/>
+                                        <Button text="Pick Input PNG..." onAction="#onPickInputPng"/>
+                                    </HBox>
+                                    <Label fx:id="editInputStatusLabel"
+                                           text="No input image selected (uses current preview if available)."
+                                           wrapText="true"
+                                           style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+                                </VBox>
+
+                                <VBox fx:id="maskControlsBox" spacing="5">
+                                    <Label text="Inpaint Mask PNG (Optional)" styleClass="subsection-title"/>
+                                    <HBox spacing="8" alignment="CENTER_LEFT">
+                                        <Button fx:id="pickMaskButton" text="Pick Mask PNG..." onAction="#onPickMaskPng"/>
+                                        <Button fx:id="clearMaskButton" text="Clear Mask" onAction="#onClearMaskPng"/>
+                                    </HBox>
+                                    <Label fx:id="maskStatusLabel"
+                                           text="No mask loaded."
+                                           wrapText="true"
+                                           style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+                                </VBox>
+
+                                <HBox spacing="8" alignment="CENTER_RIGHT">
+                                    <Button fx:id="editButton"
+                                            text="Run Image Edit"
+                                            onAction="#onEditImage"
+                                            styleClass="primary-action"
+                                            prefHeight="34"
+                                            minWidth="160"/>
+                                </HBox>
+                            </VBox>
+                        </Tab>
+                    </TabPane>
+                </VBox>
+            </ScrollPane>
+
+            <!-- RIGHT COLUMN: Large Preview & Metadata -->
+            <VBox spacing="10" minWidth="300">
+                <padding>
+                    <Insets top="12" right="12" bottom="12" left="10"/>
+                </padding>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Preview" styleClass="section-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="previewSizeBadge" text="No Image" styleClass="pill-badge"/>
+                </HBox>
+
+                <ScrollPane fx:id="previewScrollPane" fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS"
+                            style="-fx-background-color: #EEF2F7; -fx-border-color: #CBD5E1; -fx-border-radius: 4;">
+                    <StackPane alignment="CENTER" style="-fx-background-color: #F8FAFC;">
+                        <padding>
+                            <Insets top="10" right="10" bottom="10" left="10"/>
+                        </padding>
+                        <Label fx:id="previewPlaceholderLabel"
+                               text="Generated or panel-linked image will appear here"
+                               style="-fx-text-fill: #64748B;"/>
+                        <ImageView fx:id="previewImageView" preserveRatio="true" smooth="true"/>
+                    </StackPane>
+                </ScrollPane>
+
+                <VBox spacing="4" style="-fx-background-color: #F8FAFC; -fx-border-color: #D4DAE3; -fx-border-radius: 4; -fx-padding: 8;">
+                    <Label text="Generation Metadata" styleClass="subsection-title"/>
+                    <Label fx:id="metadataLabel"
+                           text="Ready. Select a model and click Generate Image."
+                           wrapText="true"
+                           style="-fx-text-fill: #334155; -fx-font-size: 12px;"/>
+                </VBox>
+
+                <HBox spacing="8" alignment="CENTER_RIGHT">
+                    <Button fx:id="savePngButton"
+                            text="Save PNG to Disk"
+                            onAction="#onSavePngToDisk"
+                            disable="true"/>
+                </HBox>
+            </VBox>
+        </SplitPane>
+    </center>
+</BorderPane>

@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: ${KHAYALIA_DB_URL:jdbc:postgresql://localhost:5432/khayalia}
+    username: ${KHAYALIA_DB_USER:khayalia}
+    password: ${KHAYALIA_DB_PASSWORD:khayalia}
+    driver-class-name: org.postgresql.Driver
+khayalia:
+  deployment-mode: REMOTE

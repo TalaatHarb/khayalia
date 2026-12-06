@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.MainShellController"
+            styleClass="studio-root">
+
+    <!-- Top Identity & Project Bar (Midnight Navy #07152F + Luminous Gold #E9B66D) -->
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="studio-header">
+            <padding>
+                <Insets top="8" right="14" bottom="8" left="14"/>
+            </padding>
+            <ImageView fx:id="logoImageView" fitHeight="30" fitWidth="30" preserveRatio="true"/>
+            <VBox spacing="0">
+                <Label text="KHAYALIA" styleClass="brand-title"/>
+                <Label text="Creative Production Studio" styleClass="brand-subtitle"/>
+            </VBox>
+            <Separator orientation="VERTICAL" styleClass="header-sep"/>
+            <Label text="Project:" styleClass="header-label"/>
+            <ComboBox fx:id="projectSelector" prefWidth="250" promptText="Select project..."/>
+            <Button text="New Project" onAction="#onNewProject" styleClass="accent-button"/>
+            <Button text="Sample Film" onAction="#onCreateSampleProject" styleClass="header-button"/>
+            <Button text="Export ZIP" onAction="#onExportProjectZip" styleClass="header-button"/>
+            <Button text="Refresh" onAction="#onRefreshProject" styleClass="header-button"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="connectionBadge" text="LOCAL SERVER" styleClass="connection-badge"/>
+        </HBox>
+    </top>
+
+    <!-- Main Vertical Tab Workspace (left-side vertical rail: horizontal label with icon under it) -->
+    <left>
+        <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" styleClass="vertical-stage-scroll">
+            <content>
+                <VBox fx:id="stageTabRail" spacing="2" fillWidth="true" prefWidth="140" minWidth="136" styleClass="vertical-stage-rail"/>
+            </content>
+        </ScrollPane>
+    </left>
+
+    <center>
+        <StackPane fx:id="stageContentHost" styleClass="stage-content-host"/>
+    </center>
+
+    <!-- Bottom Status Bar -->
+    <bottom>
+        <HBox spacing="14" alignment="CENTER_LEFT" styleClass="studio-statusbar">
+            <padding>
+                <Insets top="5" right="14" bottom="5" left="14"/>
+            </padding>
+            <Label fx:id="statusLabel" text="Starting Khayalia Studio..." styleClass="status-text"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="projectMetaLabel" text="" styleClass="status-meta"/>
+        </HBox>
+    </bottom>
+</BorderPane>

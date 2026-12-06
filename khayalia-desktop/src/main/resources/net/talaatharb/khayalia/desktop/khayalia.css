@@ -1,0 +1,211 @@
+/*
+ * Khayalia Studio Desktop Theme
+ * Identity colors: Midnight Navy (#07152F) & Luminous Gold (#E9B66D)
+ * Applied cleanly to the header, vertical stage tab rail, and primary actions,
+ * leaving main workspace forms crisp with standard Windows/Modena surface colors.
+ */
+
+.studio-root {
+    -fx-font-family: "Segoe UI", system-ui, sans-serif;
+    -fx-font-size: 13px;
+}
+
+.studio-header {
+    -fx-background-color: #07152F;
+    -fx-border-color: transparent transparent #E9B66D transparent;
+    -fx-border-width: 0 0 2 0;
+}
+
+.brand-title {
+    -fx-text-fill: #E9B66D;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 1.5px;
+}
+
+.brand-subtitle {
+    -fx-text-fill: #B8C4D9;
+    -fx-font-size: 10.5px;
+}
+
+.header-label {
+    -fx-text-fill: #E6ECF5;
+    -fx-font-weight: bold;
+}
+
+.header-sep *.line {
+    -fx-border-color: #21365E;
+}
+
+.accent-button {
+    -fx-background-color: #E9B66D;
+    -fx-text-fill: #07152F;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.accent-button:hover {
+    -fx-background-color: #F2C98A;
+}
+
+.header-button {
+    -fx-background-color: #122852;
+    -fx-text-fill: #EEF2F7;
+    -fx-border-color: #2A4373;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.header-button:hover {
+    -fx-background-color: #1B3970;
+    -fx-border-color: #E9B66D;
+}
+
+.connection-badge {
+    -fx-background-color: #102448;
+    -fx-text-fill: #E9B66D;
+    -fx-border-color: #E9B66D;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 3 10 3 10;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+/* Vertical Left Stage Tab Rail (horizontal label with icon underneath) */
+.vertical-stage-scroll {
+    -fx-background: #07152F;
+    -fx-background-color: #07152F;
+    -fx-border-color: transparent #1A315D transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 0;
+}
+
+.vertical-stage-scroll > .viewport {
+    -fx-background-color: #07152F;
+}
+
+.vertical-stage-rail {
+    -fx-background-color: #07152F;
+    -fx-padding: 6 0 6 0;
+}
+
+.vertical-stage-tab {
+    -fx-background-color: #07152F;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 10 8 10 8;
+    -fx-border-color: transparent transparent #102448 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-text-fill: #E6ECF5;
+    -fx-cursor: hand;
+}
+
+.vertical-stage-tab:hover {
+    -fx-background-color: #10254D;
+}
+
+.vertical-stage-tab:selected {
+    -fx-background-color: #132C5C;
+    -fx-border-color: transparent transparent #102448 #E9B66D;
+    -fx-border-width: 0 0 1 4;
+}
+
+.vertical-tab-label {
+    -fx-text-fill: #E6ECF5;
+    -fx-font-size: 12px;
+    -fx-font-weight: normal;
+}
+
+.vertical-stage-tab:selected .vertical-tab-label {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+}
+
+/* Inner Horizontal Sub-Tabs (clean Windows surface + strong contrast) */
+.stage-content-host .tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #EDF1F7;
+    -fx-border-color: transparent transparent #D0D8E5 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.stage-content-host .tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: #E3E9F2;
+    -fx-background-insets: 0 2 0 0;
+    -fx-background-radius: 4 4 0 0;
+    -fx-padding: 6 14 6 14;
+}
+
+.stage-content-host .tab-pane > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: #D7E0EE;
+}
+
+.stage-content-host .tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E9B66D #D0D8E5 transparent #D0D8E5;
+    -fx-border-width: 2 1 0 1;
+    -fx-border-radius: 4 4 0 0;
+}
+
+.stage-content-host .tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: #07152F;
+    -fx-font-weight: normal;
+}
+
+.stage-content-host .tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: #07152F;
+    -fx-font-weight: bold;
+}
+
+/* Clean Windows-native content area helpers */
+.section-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #07152F;
+}
+
+.subsection-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1A2F57;
+}
+
+.primary-action {
+    -fx-background-color: #07152F;
+    -fx-text-fill: #E9B66D;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.primary-action:hover {
+    -fx-background-color: #122B5C;
+}
+
+.pill-badge {
+    -fx-background-color: #EBF0F7;
+    -fx-text-fill: #07152F;
+    -fx-background-radius: 10;
+    -fx-padding: 2 8 2 8;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.studio-statusbar {
+    -fx-background-color: #F3F5F8;
+    -fx-border-color: #D4DAE3 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.status-text {
+    -fx-text-fill: #1E293B;
+    -fx-font-size: 12px;
+}
+
+.status-meta {
+    -fx-text-fill: #475569;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}

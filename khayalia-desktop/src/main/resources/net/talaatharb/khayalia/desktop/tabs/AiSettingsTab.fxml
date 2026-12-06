@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.tabs.AiSettingsTabController">
+
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <padding>
+                <Insets top="12" right="14" bottom="6" left="14"/>
+            </padding>
+            <VBox spacing="2">
+                <Label text="AI Co-Director, Providers &amp; Server Settings" styleClass="section-title"/>
+                <Label text="Collaborate via reviewable draft proposals, manage local/external model providers, and connect external AI agents over MCP."
+                       style="-fx-text-fill: #475569; -fx-font-size: 12px;"/>
+            </VBox>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane fx:id="settingsSubTabPane" side="TOP" tabClosingPolicy="UNAVAILABLE">
+            <padding>
+                <Insets top="4" right="12" bottom="12" left="12"/>
+            </padding>
+
+            <!-- SUB-TAB 1: AI Co-Director & Proposals -->
+            <Tab text="AI Co-Director &amp; Proposals">
+                <SplitPane dividerPositions="0.50">
+                    <padding>
+                        <Insets top="10" right="6" bottom="6" left="6"/>
+                    </padding>
+
+                    <!-- Left: Prompt & Transcript -->
+                    <VBox spacing="8" minWidth="320">
+                        <padding>
+                            <Insets top="4" right="10" bottom="4" left="4"/>
+                        </padding>
+
+                        <Label text="AI Co-Director Workspace" styleClass="subsection-title"/>
+
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Context Section:"/>
+                            <ComboBox fx:id="contextSectionCombo" prefWidth="150"/>
+                            <TextField fx:id="aiProviderField" promptText="Provider ID (default)" HBox.hgrow="SOMETIMES"/>
+                            <TextField fx:id="aiModelField" promptText="Model ID (default)" HBox.hgrow="SOMETIMES"/>
+                        </HBox>
+
+                        <Label text="Prompt:"/>
+                        <TextArea fx:id="aiPromptArea"
+                                  prefHeight="110"
+                                  wrapText="true"
+                                  promptText="Ask the AI Co-Director to brainstorm story beats, critique pacing, break down shots, or draft continuity notes..."/>
+
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="stageProposalCheck" text="Stage as Reviewable Draft Proposal" selected="true"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Clear Transcript" onAction="#onClearTranscript"/>
+                            <Button fx:id="askAiButton" text="Ask AI Co-Director" onAction="#onAskAi" styleClass="primary-action"/>
+                        </HBox>
+
+                        <Label text="Co-Director Transcript" styleClass="subsection-title"/>
+                        <TextArea fx:id="transcriptArea"
+                                  editable="false"
+                                  wrapText="true"
+                                  VBox.vgrow="ALWAYS"
+                                  promptText="AI Co-Director responses will appear here..."/>
+                    </VBox>
+
+                    <!-- Right: Pending & Decided Proposals -->
+                    <VBox spacing="8" minWidth="320">
+                        <padding>
+                            <Insets top="4" right="4" bottom="4" left="10"/>
+                        </padding>
+
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Pending &amp; Decided Proposals" styleClass="subsection-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="proposalCountBadge" text="0 Proposals" styleClass="pill-badge"/>
+                            <Button text="Refresh Proposals" onAction="#onRefreshProposals"/>
+                        </HBox>
+
+                        <ListView fx:id="proposalListView" prefHeight="220" VBox.vgrow="ALWAYS"/>
+
+                        <Separator/>
+
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label fx:id="proposalTitleLabel" text="Select a proposal to review"
+                                   style="-fx-font-weight: bold; -fx-text-fill: #07152F;"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="proposalStatusBadge" text="—" styleClass="pill-badge"/>
+                        </HBox>
+                        <Label fx:id="proposalMetaLabel" text="" style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+
+                        <TextArea fx:id="proposalDetailArea"
+                                  editable="false"
+                                  wrapText="true"
+                                  prefHeight="140"
+                                  promptText="Proposal summary, rationale, and staged payload will appear here..."/>
+
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <TextField fx:id="proposalCommentField"
+                                       promptText="Optional review note..."
+                                       HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="acceptProposalButton"
+                                    text="Accept &amp; Apply Draft"
+                                    onAction="#onAcceptProposal"
+                                    styleClass="primary-action"/>
+                            <Button fx:id="rejectProposalButton"
+                                    text="Reject"
+                                    onAction="#onRejectProposal"/>
+                        </HBox>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- SUB-TAB 2: Model & API Providers (Local + External) -->
+            <Tab text="Model &amp; API Providers">
+                <SplitPane dividerPositions="0.46">
+                    <padding>
+                        <Insets top="10" right="6" bottom="6" left="6"/>
+                    </padding>
+
+                    <!-- Left: Configured Providers -->
+                    <VBox spacing="8" minWidth="280">
+                        <padding>
+                            <Insets top="4" right="10" bottom="4" left="4"/>
+                        </padding>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Configured Providers (Local + External)" styleClass="subsection-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="providerCountBadge" text="0 Providers" styleClass="pill-badge"/>
+                            <Button text="Refresh" onAction="#onRefreshProviders"/>
+                        </HBox>
+
+                        <ListView fx:id="providerListView" VBox.vgrow="ALWAYS"/>
+
+                        <Label text="Quick Provider Setup" styleClass="subsection-title"/>
+                        <FlowPane hgap="6" vgap="6">
+                            <Button text="external-http-image" onAction="#onPresetExternalImage"/>
+                            <Button text="external-http-audio" onAction="#onPresetExternalAudio"/>
+                            <Button text="external-llm" onAction="#onPresetExternalLlm"/>
+                            <Button text="local-sdcpp" onAction="#onPresetLocalSdCpp"/>
+                            <Button text="local-audio" onAction="#onPresetLocalAudio"/>
+                        </FlowPane>
+                    </VBox>
+
+                    <!-- Right: Provider Editor Form -->
+                    <ScrollPane fitToWidth="true">
+                        <VBox spacing="10">
+                            <padding>
+                                <Insets top="6" right="10" bottom="10" left="10"/>
+                            </padding>
+
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Configure Provider" styleClass="subsection-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="New / Clear" onAction="#onClearProviderForm"/>
+                            </HBox>
+
+                            <GridPane hgap="10" vgap="8">
+                                <columnConstraints>
+                                    <ColumnConstraints minWidth="115" prefWidth="125"/>
+                                    <ColumnConstraints hgrow="ALWAYS"/>
+                                </columnConstraints>
+
+                                <Label text="Provider ID:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                                <TextField fx:id="providerIdField" promptText="e.g. ollama-local, openai, comfyui-local"
+                                           GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                                <Label text="Display Name:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                                <TextField fx:id="providerDisplayNameField" promptText="e.g. Local Ollama LLM"
+                                           GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                                <Label text="Category:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                                <ComboBox fx:id="providerCategoryCombo" maxWidth="Infinity"
+                                          GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                                <Label text="Locality:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                                <ComboBox fx:id="providerLocalityCombo" maxWidth="Infinity"
+                                          GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                                <Label text="Endpoint URL:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                                <TextField fx:id="providerEndpointField" promptText="http://127.0.0.1:11434 or https://api.openai.com/v1"
+                                           GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                                <Label text="Default Model:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                                <TextField fx:id="providerDefaultModelField" promptText="e.g. llama3.2, gpt-4.1, flux.1-schnell"
+                                           GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+
+                                <Label text="API Key (Write-Only):" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                                <VBox spacing="3" GridPane.rowIndex="6" GridPane.columnIndex="1">
+                                    <PasswordField fx:id="providerApiKeyField" promptText="Never echoed back by server"/>
+                                    <Label fx:id="apiKeyStatusLabel" text="No API key stored."
+                                           style="-fx-text-fill: #64748B; -fx-font-size: 11px;"/>
+                                </VBox>
+                            </GridPane>
+
+                            <Label fx:id="providerHintLabel" wrapText="true"
+                                   text="Select a provider or quick preset to configure API keys, endpoints, or local sd-cli / stt-tts directories."
+                                   style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+
+                            <Label text="Settings (key=value per line):"/>
+                            <TextArea fx:id="providerSettingsArea"
+                                      prefRowCount="4"
+                                      wrapText="true"
+                                      promptText="sdCliPath=sd-cli&#10;modelsDir=~/.khayalia/models/image"
+                                      style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 11.5px;"/>
+
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <CheckBox fx:id="providerEnabledCheck" text="Enabled" selected="true"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Save Provider Config" onAction="#onSaveProvider" styleClass="primary-action"/>
+                            </HBox>
+                        </VBox>
+                    </ScrollPane>
+                </SplitPane>
+            </Tab>
+
+            <!-- SUB-TAB 3: Server Capabilities & First-Class Agent MCP -->
+            <Tab text="Server Capabilities &amp; Agent MCP">
+                <VBox spacing="10">
+                    <padding>
+                        <Insets top="10" right="6" bottom="6" left="6"/>
+                    </padding>
+
+                    <!-- Server Status Summary -->
+                    <HBox spacing="10" alignment="CENTER_LEFT"
+                          style="-fx-background-color: #F8FAFC; -fx-border-color: #D4DAE3; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 10;">
+                        <VBox spacing="3">
+                            <Label fx:id="serverUrlLabel" text="Server URL: —"
+                                   style="-fx-font-weight: bold; -fx-text-fill: #07152F;"/>
+                            <Label fx:id="deploymentModeLabel" text="Deployment Mode: —"
+                                   style="-fx-text-fill: #475569; -fx-font-size: 12px;"/>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="ffmpegBadge" text="FFmpeg: Checking..." styleClass="pill-badge"/>
+                        <Label fx:id="blenderBadge" text="Blender: Checking..." styleClass="pill-badge"/>
+                        <Button text="Refresh Capabilities" onAction="#onRefreshCapabilities"/>
+                    </HBox>
+
+                    <SplitPane dividerPositions="0.52" VBox.vgrow="ALWAYS">
+                        <!-- Left: Provider Capability Matrix -->
+                        <VBox spacing="6">
+                            <padding>
+                                <Insets top="6" right="10" bottom="4" left="4"/>
+                            </padding>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Provider Capability Matrix" styleClass="subsection-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="capabilityCountBadge" text="0 Capabilities" styleClass="pill-badge"/>
+                            </HBox>
+                            <ListView fx:id="capabilityListView" VBox.vgrow="ALWAYS"/>
+                        </VBox>
+
+                        <!-- Right: First-Class Agent MCP Setup -->
+                        <VBox spacing="8">
+                            <padding>
+                                <Insets top="6" right="4" bottom="4" left="10"/>
+                            </padding>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="First-Class Agent MCP (khayalia-mcp)" styleClass="subsection-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="Copy MCP Config JSON" onAction="#onCopyMcpSnippet" styleClass="accent-button"/>
+                            </HBox>
+
+                            <Label fx:id="mcpHintLabel"
+                                   text="Connect external AI agents (Claude Desktop, VS Code Copilot, Cursor) to Khayalia's built-in STDIO MCP server."
+                                   wrapText="true"
+                                   style="-fx-text-fill: #475569; -fx-font-size: 12px;"/>
+
+                            <TextArea fx:id="mcpInstructionsArea"
+                                      editable="false"
+                                      wrapText="false"
+                                      VBox.vgrow="ALWAYS"
+                                      style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 11.5px;"/>
+                        </VBox>
+                    </SplitPane>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 529 529" role="img" aria-labelledby="title desc">
+  <title id="title">Khayalia abstract film-ribbon mark</title>
+  <desc id="desc">A golden flowing ribbon crosses a stylized film frame to form an abstract letter K.</desc>
+
+  <defs>
+    <linearGradient id="frameGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF0B2"/>
+      <stop offset=".38" stop-color="#F7D77E"/>
+      <stop offset=".72" stop-color="#E9A83F"/>
+      <stop offset="1" stop-color="#B96B25"/>
+    </linearGradient>
+
+    <linearGradient id="ribbonTop" x1=".08" y1=".12" x2=".92" y2=".82">
+      <stop offset="0" stop-color="#FFF1B8"/>
+      <stop offset=".42" stop-color="#F8D982"/>
+      <stop offset=".76" stop-color="#F2B94F"/>
+      <stop offset="1" stop-color="#D98B32"/>
+    </linearGradient>
+
+    <linearGradient id="ribbonFront" x1=".12" y1=".05" x2=".86" y2=".92">
+      <stop offset="0" stop-color="#FFE9A2"/>
+      <stop offset=".34" stop-color="#F7D06F"/>
+      <stop offset=".68" stop-color="#EBA342"/>
+      <stop offset="1" stop-color="#C9772C"/>
+    </linearGradient>
+
+    <linearGradient id="ribbonUnderside" x1=".15" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#B96B2C"/>
+      <stop offset=".42" stop-color="#D98732"/>
+      <stop offset="1" stop-color="#F3B34E"/>
+    </linearGradient>
+
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+  </defs>
+
+  <!-- Film-frame body; cut-outs keep the mark transparent. -->
+  <path fill="url(#frameGold)" fill-rule="evenodd" d="
+    M47 255 L167 193 L167 454 L47 509 Z
+    M101 260 L129 245 L129 462 L60 494 L60 418 L101 396 Z
+    M62 255 L84 245 Q90 242 90 250 L90 270 Q90 275 85 278 L65 288 Q59 291 59 283 L59 264 Q59 258 62 255 Z
+    M62 299 L84 288 Q90 285 90 293 L90 313 Q90 318 85 321 L65 331 Q59 334 59 326 L59 308 Q59 302 62 299 Z
+    M62 343 L84 332 Q90 329 90 337 L90 357 Q90 362 85 365 L65 375 Q59 378 59 370 L59 352 Q59 346 62 343 Z
+  "/>
+
+  <!-- Subtle dark side of the frame, visible through the lower opening. -->
+  <path d="M48 419 L60 412 L60 494 L48 500 Z" fill="#8F4C20" opacity=".45"/>
+
+  <!-- Upper sweep: the rising ribbon that creates the upper arm of the K. -->
+  <path d="
+    M11 507
+    C37 449 82 398 137 359
+    C194 319 226 274 274 244
+    C322 214 374 220 444 224
+    C384 231 345 274 302 306
+    C254 342 207 359 160 373
+    C98 392 48 445 11 507 Z"
+    fill="url(#ribbonTop)"/>
+
+  <!-- Lower sweep, with a darker underside to suggest a folded ribbon. -->
+  <path d="
+    M11 507
+    C51 437 101 379 157 354
+    C203 333 239 342 278 370
+    C324 403 360 451 413 463
+    C454 473 486 452 519 426
+    C488 468 452 497 408 499
+    C350 503 304 467 259 425
+    C218 387 188 369 156 380
+    C103 399 52 452 11 507 Z"
+    fill="url(#ribbonUnderside)"/>
+
+  <!-- Lit upper face of the lower ribbon. -->
+  <path d="
+    M11 507
+    C49 442 101 382 157 354
+    C203 333 239 342 278 370
+    C319 400 357 442 402 458
+    C446 475 482 451 519 426
+    C482 469 450 489 411 490
+    C354 492 309 454 265 415
+    C220 375 190 358 158 369
+    C105 388 51 451 11 507 Z"
+    fill="url(#ribbonFront)"/>
+
+  <!-- Fine highlight along the flowing edge. -->
+  <path d="M15 500 C53 439 104 383 159 357 C204 337 239 347 277 374"
+        fill="none" stroke="#FFF2C2" stroke-width="2.1" stroke-linecap="round" opacity=".72"/>
+</svg>

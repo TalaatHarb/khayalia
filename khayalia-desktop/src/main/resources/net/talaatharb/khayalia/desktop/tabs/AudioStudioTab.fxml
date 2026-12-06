@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.tabs.AudioStudioTabController">
+
+    <!-- TOP BAR: Audio Provider / Model Selection -->
+    <top>
+        <VBox spacing="6" style="-fx-background-color: #F8FAFC; -fx-border-color: transparent transparent #D4DAE3 transparent; -fx-border-width: 0 0 1 0;">
+            <padding>
+                <Insets top="10" right="14" bottom="10" left="14"/>
+            </padding>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Audio Studio" styleClass="section-title"/>
+                <Label fx:id="audioModelBadge" text="0 models" styleClass="pill-badge"/>
+                <Separator orientation="VERTICAL"/>
+                <Label text="Provider / Model:" styleClass="subsection-title"/>
+                <ComboBox fx:id="audioModelComboBox" prefWidth="420" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                          promptText="Select audio model..."/>
+                <CheckBox fx:id="showAllModelsCheck" text="All Tasks"/>
+                <Button text="Refresh Models" onAction="#onRefreshModels"/>
+            </HBox>
+            <Label fx:id="audioModelNotesLabel"
+                   text="Select a task tab below (TTS, Voice Cloning, Music &amp; SFX, or STT)."
+                   wrapText="true"
+                   style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+        </VBox>
+    </top>
+
+    <!-- CENTER: 4 Audio Workflow Sub-Tabs -->
+    <center>
+        <TabPane fx:id="audioTaskTabPane" tabClosingPolicy="UNAVAILABLE">
+
+            <!-- 1. TEXT-TO-SPEECH (TTS) -->
+            <Tab fx:id="ttsTab" text="Text-to-Speech (TTS)">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
+                    <VBox spacing="12">
+                        <padding>
+                            <Insets top="14" right="16" bottom="14" left="16"/>
+                        </padding>
+                        <Label text="Speech Synthesis" styleClass="subsection-title"/>
+                        <TextArea fx:id="ttsTextArea"
+                                  prefRowCount="5"
+                                  wrapText="true"
+                                  promptText="Enter dialogue or narration text to synthesize into speech..."/>
+
+                        <GridPane hgap="12" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="125"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="160"/>
+                                <ColumnConstraints minWidth="110" prefWidth="125"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="160"/>
+                            </columnConstraints>
+
+                            <Label text="Voice ID:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="ttsVoiceField"
+                                       text="narrator"
+                                       promptText="narrator, af_heart, alloy, F1..."
+                                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Language:" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                            <TextField fx:id="ttsLanguageField"
+                                       text="en"
+                                       promptText="en, ar, fr, es..."
+                                       GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+
+                            <Label text="Speed:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT" GridPane.rowIndex="1" GridPane.columnIndex="1" GridPane.columnSpan="3">
+                                <Slider fx:id="ttsSpeedSlider" min="0.5" max="2.0" value="1.0"
+                                        majorTickUnit="0.25" showTickMarks="true" HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="ttsSpeedValueLabel" text="1.00x" minWidth="48" styleClass="pill-badge"/>
+                            </HBox>
+
+                            <Label text="Asset Name:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="ttsAssetNameField"
+                                       text="Dialogue Speech"
+                                       promptText="Name for saved project audio asset"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1" GridPane.columnSpan="3"/>
+                        </GridPane>
+
+                        <Label fx:id="ttsVoiceHintLabel"
+                               text=""
+                               wrapText="true"
+                               style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+
+                        <HBox spacing="16" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="ttsUseSystemCheck" text="Use System TTS (Windows SAPI)"/>
+                            <CheckBox fx:id="ttsSaveAsAssetCheck" text="Save as Project Asset" selected="true"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="generateSpeechButton"
+                                    text="Generate Speech"
+                                    onAction="#onGenerateSpeech"
+                                    styleClass="primary-action"
+                                    prefHeight="34"
+                                    minWidth="160"/>
+                        </HBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+
+            <!-- 2. VOICE CLONING -->
+            <Tab fx:id="voiceCloneTab" text="Voice Cloning">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
+                    <VBox spacing="12">
+                        <padding>
+                            <Insets top="14" right="16" bottom="14" left="16"/>
+                        </padding>
+                        <Label text="Zero-Shot Voice Cloning" styleClass="subsection-title"/>
+                        <TextArea fx:id="cloneTextArea"
+                                  prefRowCount="4"
+                                  wrapText="true"
+                                  promptText="Enter target text to speak in the cloned reference voice..."/>
+
+                        <VBox spacing="6" style="-fx-background-color: #F8FAFC; -fx-border-color: #D4DAE3; -fx-border-radius: 4; -fx-padding: 10;">
+                            <Label text="Reference Audio WAV (min 1.0 s)" styleClass="subsection-title"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Project Audio Asset:"/>
+                                <ComboBox fx:id="cloneAssetCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                          promptText="Select existing project audio asset version..."/>
+                                <Button text="Pick Reference WAV..." onAction="#onPickCloneRefWav"/>
+                                <Button text="Clear File" onAction="#onClearCloneRefWav"/>
+                            </HBox>
+                            <Label fx:id="cloneRefStatusLabel"
+                                   text="Select a project audio asset above or pick a .wav file from disk."
+                                   wrapText="true"
+                                   style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+                        </VBox>
+
+                        <GridPane hgap="12" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="125"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="160"/>
+                                <ColumnConstraints minWidth="110" prefWidth="125"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="160"/>
+                            </columnConstraints>
+
+                            <Label text="Language:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="cloneLanguageField"
+                                       text="en"
+                                       promptText="en, ar, fr..."
+                                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Exaggeration:" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT" GridPane.rowIndex="0" GridPane.columnIndex="3">
+                                <Slider fx:id="cloneExaggerationSlider" min="0.0" max="1.0" value="0.5"
+                                        majorTickUnit="0.25" showTickMarks="true" HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="cloneExaggerationLabel" text="0.50" minWidth="42" styleClass="pill-badge"/>
+                            </HBox>
+
+                            <Label text="Asset Name:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="cloneAssetNameField"
+                                       text="Cloned Voice"
+                                       promptText="Name for cloned voice asset"
+                                       GridPane.rowIndex="1" GridPane.columnIndex="1" GridPane.columnSpan="3"/>
+                        </GridPane>
+
+                        <HBox spacing="16" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="cloneSaveAsAssetCheck" text="Save as Project Asset" selected="true"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="cloneVoiceButton"
+                                    text="Clone Voice"
+                                    onAction="#onCloneVoice"
+                                    styleClass="primary-action"
+                                    prefHeight="34"
+                                    minWidth="160"/>
+                        </HBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+
+            <!-- 3. MUSIC & SFX -->
+            <Tab fx:id="musicSfxTab" text="Music &amp; SFX">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
+                    <VBox spacing="12">
+                        <padding>
+                            <Insets top="14" right="16" bottom="14" left="16"/>
+                        </padding>
+                        <Label text="Procedural / Neural Music &amp; Sound Effects" styleClass="subsection-title"/>
+
+                        <GridPane hgap="12" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="125"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="160"/>
+                                <ColumnConstraints minWidth="110" prefWidth="125"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="160"/>
+                            </columnConstraints>
+
+                            <Label text="Task Type:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="musicTaskTypeCombo" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Seed (-1=rand):" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                            <TextField fx:id="musicSeedField" text="-1" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+
+                            <Label text="Duration (sec):" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT" GridPane.rowIndex="1" GridPane.columnIndex="1" GridPane.columnSpan="3">
+                                <Slider fx:id="musicDurationSlider" min="1.0" max="30.0" value="6.0"
+                                        majorTickUnit="5.0" showTickMarks="true" showTickLabels="true" HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="musicDurationLabel" text="6.0 s" minWidth="52" styleClass="pill-badge"/>
+                            </HBox>
+
+                            <Label text="Asset Name:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="musicAssetNameField"
+                                       text="Music Cue"
+                                       promptText="Name for generated cue or SFX asset"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1" GridPane.columnSpan="3"/>
+                        </GridPane>
+
+                        <Label text="Prompt"/>
+                        <TextArea fx:id="musicPromptArea"
+                                  prefRowCount="4"
+                                  wrapText="true"
+                                  promptText="Describe the score mood, instruments, tempo, or sound effect (e.g. warm desert oud ambient score, thunderclap impact)..."/>
+
+                        <HBox spacing="16" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="musicSaveAsAssetCheck" text="Save as Project Asset" selected="true"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="generateMusicButton"
+                                    text="Generate Music / SFX"
+                                    onAction="#onGenerateMusicOrSfx"
+                                    styleClass="primary-action"
+                                    prefHeight="34"
+                                    minWidth="180"/>
+                        </HBox>
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+
+            <!-- 4. SPEECH-TO-TEXT (STT) -->
+            <Tab fx:id="sttTab" text="Speech-to-Text (STT)">
+                <VBox spacing="10">
+                    <padding>
+                        <Insets top="14" right="16" bottom="14" left="16"/>
+                    </padding>
+                    <Label text="Audio Transcription &amp; Timing Segments" styleClass="subsection-title"/>
+
+                    <VBox spacing="6" style="-fx-background-color: #F8FAFC; -fx-border-color: #D4DAE3; -fx-border-radius: 4; -fx-padding: 10;">
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Project Audio Asset:"/>
+                            <ComboBox fx:id="sttAssetCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                      promptText="Select existing project audio asset version..."/>
+                            <Button text="Pick Audio WAV..." onAction="#onPickSttWav"/>
+                            <Button text="Use Last Generated WAV" onAction="#onUseLastWavForStt"/>
+                            <Button text="Clear File" onAction="#onClearSttWav"/>
+                        </HBox>
+                        <Label fx:id="sttSourceStatusLabel"
+                               text="Select a project audio asset or pick a .wav file from disk to transcribe."
+                               wrapText="true"
+                               style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+                    </VBox>
+
+                    <HBox spacing="12" alignment="CENTER_LEFT">
+                        <Label text="Language:"/>
+                        <TextField fx:id="sttLanguageField" text="auto" prefWidth="110" promptText="auto, en, ar..."/>
+                        <CheckBox fx:id="sttWordTimestampsCheck" text="Word / Segment Timestamps" selected="true"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="transcribeButton"
+                                text="Transcribe Audio"
+                                onAction="#onTranscribeAudio"
+                                styleClass="primary-action"
+                                prefHeight="34"
+                                minWidth="160"/>
+                    </HBox>
+
+                    <SplitPane dividerPositions="0.55" VBox.vgrow="ALWAYS">
+                        <VBox spacing="5">
+                            <padding>
+                                <Insets top="6" right="6" bottom="4" left="0"/>
+                            </padding>
+                            <Label text="Transcript" styleClass="subsection-title"/>
+                            <TextArea fx:id="sttTranscriptArea"
+                                      editable="false"
+                                      wrapText="true"
+                                      promptText="Transcription text will appear here..."
+                                      VBox.vgrow="ALWAYS"/>
+                        </VBox>
+                        <VBox spacing="5">
+                            <padding>
+                                <Insets top="6" right="0" bottom="4" left="6"/>
+                            </padding>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Timed Segments" styleClass="subsection-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="sttSegmentCountBadge" text="0" styleClass="pill-badge"/>
+                            </HBox>
+                            <ListView fx:id="sttSegmentsListView" VBox.vgrow="ALWAYS"/>
+                        </VBox>
+                    </SplitPane>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+
+    <!-- BOTTOM AUDIO PLAYER BAR -->
+    <bottom>
+        <VBox spacing="6" style="-fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1 transparent transparent transparent; -fx-border-width: 1 0 0 0;">
+            <padding>
+                <Insets top="10" right="14" bottom="10" left="14"/>
+            </padding>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Audio Player" styleClass="subsection-title"/>
+                <Button fx:id="playButton" text="Play" onAction="#onPlayAudio" styleClass="primary-action" disable="true" minWidth="80"/>
+                <Button fx:id="stopButton" text="Stop" onAction="#onStopAudio" disable="true" minWidth="75"/>
+                <Button fx:id="saveWavButton" text="Save WAV to Disk" onAction="#onSaveWavToDisk" disable="true"/>
+                <Label fx:id="playerStatusBadge" text="No Audio" styleClass="pill-badge"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="audioMetadataLabel"
+                       text="Generate speech, clone a voice, or synthesize music/SFX to preview here."
+                       wrapText="true"
+                       maxWidth="560"
+                       style="-fx-text-fill: #334155; -fx-font-size: 12px;"/>
+            </HBox>
+        </VBox>
+    </bottom>
+</BorderPane>

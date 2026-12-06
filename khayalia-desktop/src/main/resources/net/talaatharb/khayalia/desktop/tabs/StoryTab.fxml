@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<SplitPane xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="net.talaatharb.khayalia.desktop.tabs.StoryTabController"
+           dividerPositions="0.40">
+
+    <!-- Left Pane: Story Bible -->
+    <VBox spacing="8">
+        <padding>
+            <Insets top="12" right="12" bottom="12" left="12"/>
+        </padding>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Story Bible" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="bibleCountBadge" text="0 entries" styleClass="pill-badge"/>
+        </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Filter:"/>
+            <ComboBox fx:id="categoryFilterCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <Button text="New Entry" onAction="#onNewBibleEntry"/>
+        </HBox>
+
+        <ListView fx:id="bibleListView" VBox.vgrow="ALWAYS" prefHeight="210"/>
+
+        <Separator/>
+
+        <Label text="Entry Editor" styleClass="subsection-title"/>
+
+        <GridPane hgap="8" vgap="6">
+            <columnConstraints>
+                <ColumnConstraints minWidth="72" prefWidth="76" hgrow="NEVER"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <Label text="Category:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <ComboBox fx:id="entryCategoryCombo" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+            <Label text="Name:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField fx:id="entryNameField" promptText="e.g. Nadia, Old Lantern Bazaar" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+            <Label text="Summary:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField fx:id="entrySummaryField" promptText="Concise one-line summary" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+            <Label text="Tags:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <TextField fx:id="entryTagsField" promptText="comma-separated tags (e.g. lead, hero-prop)" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+        </GridPane>
+
+        <Label text="Details:"/>
+        <TextArea fx:id="entryDetailsArea" prefRowCount="3" wrapText="true"
+                  promptText="Detailed lore, visual traits, world rules, or style guidance..."/>
+
+        <Label text="Attributes (key=value per line):"/>
+        <TextArea fx:id="entryAttributesArea" prefRowCount="2"
+                  promptText="age=28&#10;role=protagonist"/>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Button text="Create" onAction="#onCreateBibleEntry" styleClass="primary-action"/>
+            <Button fx:id="updateBibleButton" text="Update" onAction="#onUpdateBibleEntry" styleClass="accent-button"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="deleteBibleButton" text="Delete" onAction="#onDeleteBibleEntry"/>
+        </HBox>
+    </VBox>
+
+    <!-- Right Pane: Screenplay (Fountain) -->
+    <VBox spacing="8">
+        <padding>
+            <Insets top="12" right="12" bottom="12" left="12"/>
+        </padding>
+
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label text="Screenplay (Fountain)" styleClass="section-title"/>
+            <Label fx:id="revisionBadge" text="No revisions" styleClass="pill-badge"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="History:"/>
+            <ComboBox fx:id="revisionSelector" prefWidth="240" promptText="Inspect revision..."/>
+        </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Title:" minWidth="42"/>
+            <TextField fx:id="screenplayTitleField" HBox.hgrow="ALWAYS" promptText="Screenplay title..."/>
+        </HBox>
+
+        <TextArea fx:id="fountainTextArea" VBox.vgrow="ALWAYS" wrapText="false"
+                  promptText="INT. LANTERN WORKSHOP - NIGHT&#10;&#10;Write your screenplay in Fountain format..."
+                  style="-fx-font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace; -fx-font-size: 13px;"/>
+
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label text="Change Summary:"/>
+            <TextField fx:id="changeSummaryField" HBox.hgrow="ALWAYS" promptText="What changed in this revision?"/>
+            <CheckBox fx:id="approveRevisionCheck" text="Approve Revision"/>
+        </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Button text="Save Revision" onAction="#onSaveRevision" styleClass="primary-action"/>
+            <Button text="Export .fountain" onAction="#onExportFountain"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Auto-Parse Scenes to Production" onAction="#onAutoParseScenes" styleClass="accent-button"/>
+        </HBox>
+    </VBox>
+</SplitPane>

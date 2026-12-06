@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<SplitPane xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="net.talaatharb.khayalia.desktop.tabs.ScenesShotsTabController"
+           dividerPositions="0.30, 0.58">
+
+    <!-- Left Column: Scenes -->
+    <VBox spacing="8">
+        <padding>
+            <Insets top="12" right="10" bottom="12" left="12"/>
+        </padding>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Scenes" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="sceneCountBadge" text="0 scenes" styleClass="pill-badge"/>
+        </HBox>
+
+        <ListView fx:id="sceneListView" VBox.vgrow="ALWAYS" prefHeight="220"/>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Button fx:id="deleteSceneButton" text="Delete Scene" onAction="#onDeleteScene"/>
+        </HBox>
+
+        <Separator/>
+
+        <Label text="Create Scene" styleClass="subsection-title"/>
+
+        <GridPane hgap="8" vgap="6">
+            <columnConstraints>
+                <ColumnConstraints minWidth="76" prefWidth="80" hgrow="NEVER"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <Label text="Scene #:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <TextField fx:id="sceneNumberField" promptText="1" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+            <Label text="Heading:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField fx:id="sceneHeadingField" promptText="INT. WORKSHOP - NIGHT" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+            <Label text="Location:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField fx:id="sceneLocationField" promptText="Lantern Workshop" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+            <Label text="Time of Day:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <TextField fx:id="sceneTimeField" promptText="DAY / NIGHT / DUSK" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+            <Label text="Characters:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+            <TextField fx:id="sceneCharactersField" promptText="comma-separated names" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+        </GridPane>
+
+        <Label text="Synopsis:"/>
+        <TextArea fx:id="sceneSynopsisArea" prefRowCount="3" wrapText="true" promptText="Scene summary and narrative beats..."/>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Button text="Create Scene" onAction="#onCreateScene" styleClass="primary-action"/>
+        </HBox>
+    </VBox>
+
+    <!-- Center Column: Shots -->
+    <VBox spacing="8">
+        <padding>
+            <Insets top="12" right="10" bottom="12" left="10"/>
+        </padding>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Shots" styleClass="section-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="shotCountBadge" text="0 shots" styleClass="pill-badge"/>
+        </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <CheckBox fx:id="showAllScenesCheck" text="Show all scenes"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="shotFilterLabel" text="No scene selected"/>
+        </HBox>
+
+        <ListView fx:id="shotListView" VBox.vgrow="ALWAYS" prefHeight="260"/>
+
+        <Separator/>
+
+        <Label text="Add Shot" styleClass="subsection-title"/>
+
+        <GridPane hgap="8" vgap="6">
+            <columnConstraints>
+                <ColumnConstraints minWidth="82" prefWidth="86" hgrow="NEVER"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <Label text="Shot Code:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <TextField fx:id="newShotCodeField" promptText="SC01-SH01" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+            <Label text="Title:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField fx:id="newShotTitleField" promptText="Opening establishing shot" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+            <Label text="Duration (s):" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField fx:id="newShotDurationField" text="4.0" promptText="4.0" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+        </GridPane>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Button text="Add Shot" onAction="#onAddShot" styleClass="primary-action"/>
+        </HBox>
+    </VBox>
+
+    <!-- Right Column: Shot Brief & Lifecycle -->
+    <ScrollPane fitToWidth="true">
+        <VBox spacing="8">
+            <padding>
+                <Insets top="12" right="12" bottom="12" left="10"/>
+            </padding>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Shot Brief &amp; Lifecycle" styleClass="section-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="shotStateBadge" text="NO SHOT" styleClass="pill-badge"/>
+            </HBox>
+
+            <Label fx:id="selectedShotLabel" text="Select a shot to edit its brief and lifecycle" styleClass="subsection-title"/>
+
+            <Separator/>
+
+            <Label text="Lifecycle Transition" styleClass="subsection-title"/>
+
+            <GridPane hgap="8" vgap="6">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="88" prefWidth="92" hgrow="NEVER"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <Label text="Target State:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                <ComboBox fx:id="targetStateCombo" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                <Label text="Rationale:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                <TextField fx:id="transitionRationaleField" promptText="Reason for state transition" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            </GridPane>
+
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Button fx:id="transitionStateButton" text="Transition State" onAction="#onTransitionState" styleClass="accent-button"/>
+            </HBox>
+
+            <Separator/>
+
+            <Label text="Shot Brief" styleClass="subsection-title"/>
+
+            <GridPane hgap="8" vgap="6">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="88" prefWidth="92" hgrow="NEVER"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <Label text="Shot Title:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                <TextField fx:id="briefTitleField" promptText="Shot title" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                <Label text="Framing:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                <TextField fx:id="briefFramingField" promptText="e.g. Wide, Medium, Close-Up" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                <Label text="Angle:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                <TextField fx:id="briefAngleField" promptText="e.g. Eye-Level, Low Angle" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                <Label text="Movement:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                <TextField fx:id="briefMovementField" promptText="e.g. Static, Slow Push-In, Tracking" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                <Label text="Duration (s):" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                <TextField fx:id="briefDurationField" promptText="4.0" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                <Label text="Aspect Ratio:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                <TextField fx:id="briefAspectRatioField" promptText="16:9" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+            </GridPane>
+
+            <Label text="Narrative Purpose:"/>
+            <TextArea fx:id="briefNarrativeArea" prefRowCount="3" wrapText="true"
+                      promptText="What story beat or emotion must this shot convey?"/>
+
+            <Label text="Visual Requirements (comma or newline separated):"/>
+            <TextArea fx:id="briefVisualReqArea" prefRowCount="3" wrapText="true"
+                      promptText="Golden lantern key light, Volumetric dust, Shallow DOF"/>
+
+            <Label text="Continuity Notes:"/>
+            <TextArea fx:id="briefContinuityArea" prefRowCount="3" wrapText="true"
+                      promptText="Wardrobe, prop positions, lighting direction, eyelines..."/>
+
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Button fx:id="saveBriefButton" text="Save Shot Brief" onAction="#onSaveShotBrief" styleClass="primary-action"/>
+                <Button fx:id="createStoryboardPanelButton" text="Create Storyboard Panel" onAction="#onCreateStoryboardPanel"/>
+            </HBox>
+        </VBox>
+    </ScrollPane>
+</SplitPane>

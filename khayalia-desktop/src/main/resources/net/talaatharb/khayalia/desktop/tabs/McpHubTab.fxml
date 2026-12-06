@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.tabs.McpHubTabController">
+
+    <!-- Header Bar -->
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <padding>
+                <Insets top="12" right="14" bottom="8" left="14"/>
+            </padding>
+            <VBox spacing="2">
+                <Label text="Direct MCP Client Hub" styleClass="section-title"/>
+                <Label text="Connect to local STDIO or remote HTTP/SSE MCP servers and run tools directly — no AI model required."
+                       style="-fx-text-fill: #475569; -fx-font-size: 12px;"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="serverCountBadge" text="0 Servers" styleClass="pill-badge"/>
+            <Button text="Refresh Servers" onAction="#onRefreshServers"/>
+        </HBox>
+    </top>
+
+    <!-- 3-Column Direct MCP Workspace -->
+    <center>
+        <SplitPane dividerPositions="0.31, 0.57">
+            <padding>
+                <Insets top="0" right="12" bottom="12" left="12"/>
+            </padding>
+
+            <!-- LEFT COLUMN: Configured MCP Servers + Add/Save Form -->
+            <VBox spacing="10" minWidth="260">
+                <padding>
+                    <Insets top="8" right="10" bottom="8" left="4"/>
+                </padding>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Configured MCP Servers" styleClass="subsection-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="connectionStatusBadge" text="DISCONNECTED" styleClass="pill-badge"/>
+                </HBox>
+
+                <ListView fx:id="serverListView" prefHeight="170" VBox.vgrow="SOMETIMES"/>
+
+                <Label fx:id="serverStatusDetailLabel"
+                       text="Select an MCP server to inspect status or connect."
+                       wrapText="true"
+                       style="-fx-text-fill: #475569; -fx-font-size: 11.5px;"/>
+
+                <!-- Server Action Buttons -->
+                <FlowPane hgap="6" vgap="6">
+                    <Button fx:id="connectButton" text="Test &amp; Discover Tools" onAction="#onConnectServer" styleClass="primary-action"/>
+                    <Button fx:id="disconnectButton" text="Disconnect" onAction="#onDisconnectServer"/>
+                    <Button fx:id="refreshToolsButton" text="Refresh Tools" onAction="#onRefreshTools"/>
+                    <Button fx:id="deleteServerButton" text="Delete" onAction="#onDeleteServer"/>
+                </FlowPane>
+
+                <Separator/>
+
+                <!-- Add / Edit MCP Server Form -->
+                <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" style="-fx-background-color: transparent;">
+                    <VBox spacing="8">
+                        <padding>
+                            <Insets top="2" right="4" bottom="6" left="2"/>
+                        </padding>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Add / Save MCP Server" styleClass="subsection-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="New / Clear" onAction="#onClearServerForm"/>
+                        </HBox>
+
+                        <GridPane hgap="8" vgap="6">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="82" prefWidth="92"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="Name:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="serverNameField" promptText="e.g. Blender MCP / Filesystem"
+                                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Transport:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="transportCombo" maxWidth="Infinity"
+                                      GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label fx:id="commandLabel" text="Command:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="commandField" promptText="e.g. npx, uvx, python, java"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                            <Label fx:id="argsLabel" text="Args:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <TextField fx:id="argsField" promptText="Space or comma-separated args"
+                                       GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                            <Label fx:id="endpointLabel" text="Endpoint URL:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                            <TextField fx:id="endpointUrlField" promptText="https://host/mcp or http://localhost:3001/sse"
+                                       GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                            <Label fx:id="bearerLabel" text="Bearer Token:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                            <PasswordField fx:id="bearerTokenField" promptText="Optional write-only token"
+                                           GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+
+                            <Label text="Description:" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                            <TextField fx:id="descriptionField" promptText="What this MCP server provides"
+                                       GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+                        </GridPane>
+
+                        <Label fx:id="keyValueLabel" text="Environment Variables (KEY=VALUE per line)"/>
+                        <TextArea fx:id="keyValueArea" prefRowCount="3" wrapText="true"
+                                  promptText="KEY=VALUE&#10;ANOTHER_KEY=VALUE"
+                                  style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 11.5px;"/>
+
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="autoConnectCheck" text="Enabled / Auto-connect"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Save Connection" onAction="#onSaveServer" styleClass="primary-action"/>
+                        </HBox>
+                        <Button text="Preset: Khayalia Built-in MCP" onAction="#onPresetKhayalia" maxWidth="Infinity"/>
+                    </VBox>
+                </ScrollPane>
+            </VBox>
+
+            <!-- MIDDLE COLUMN: Discovered Tools + Read-Only Schema Preview -->
+            <VBox spacing="8" minWidth="220">
+                <padding>
+                    <Insets top="8" right="10" bottom="8" left="10"/>
+                </padding>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Discovered Tools" styleClass="subsection-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="toolCountBadge" text="0 Tools" styleClass="pill-badge"/>
+                </HBox>
+
+                <TextField fx:id="toolFilterField" promptText="Filter tools by name or description..."/>
+
+                <ListView fx:id="toolListView" VBox.vgrow="ALWAYS"/>
+
+                <Label text="Input JSON Schema (Read-Only)" styleClass="subsection-title"/>
+                <TextArea fx:id="schemaPreviewArea"
+                          editable="false"
+                          prefHeight="170"
+                          wrapText="false"
+                          promptText="Select a tool to inspect its JSON Schema..."
+                          style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 11.5px;"/>
+            </VBox>
+
+            <!-- RIGHT COLUMN: Direct Tool Runner + Output Viewer -->
+            <VBox spacing="8" minWidth="320">
+                <padding>
+                    <Insets top="8" right="4" bottom="8" left="10"/>
+                </padding>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Direct Tool Runner" styleClass="subsection-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <CheckBox fx:id="rawJsonToggle" text="Raw JSON Arguments"/>
+                </HBox>
+
+                <VBox spacing="2">
+                    <Label fx:id="selectedToolNameLabel" text="No tool selected"
+                           style="-fx-font-weight: bold; -fx-text-fill: #07152F;"/>
+                    <Label fx:id="selectedToolDescLabel"
+                           text="Connect an MCP server and choose a discovered tool to auto-generate its input form."
+                           wrapText="true"
+                           style="-fx-text-fill: #475569; -fx-font-size: 12px;"/>
+                </VBox>
+
+                <!-- Dynamic Schema-Driven Form -->
+                <ScrollPane fx:id="dynamicFormScroll" fitToWidth="true" prefHeight="190" VBox.vgrow="SOMETIMES">
+                    <VBox fx:id="dynamicFormContainer" spacing="8">
+                        <padding>
+                            <Insets top="8" right="10" bottom="8" left="10"/>
+                        </padding>
+                    </VBox>
+                </ScrollPane>
+
+                <!-- Raw JSON Arguments Editor (shown/synced via toggle) -->
+                <VBox fx:id="rawJsonPane" spacing="4" visible="false" managed="false">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="Raw JSON Arguments" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Sync Form → JSON" onAction="#onSyncFormToJson"/>
+                        <Button text="Apply JSON → Form" onAction="#onSyncJsonToForm"/>
+                    </HBox>
+                    <TextArea fx:id="rawJsonArea"
+                              prefHeight="130"
+                              promptText="{}"
+                              style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 12px;"/>
+                </VBox>
+
+                <!-- Optional Asset Saving & Run Trigger -->
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <CheckBox fx:id="saveAsAssetCheck"
+                              text="Save binary output (image/audio) to active project as asset"/>
+                </HBox>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <TextField fx:id="saveAssetNameField"
+                               promptText="Asset name (e.g. mcp_render_01)"
+                               HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="runToolButton"
+                            text="Run Tool Directly (No AI)"
+                            onAction="#onRunTool"
+                            styleClass="primary-action"/>
+                </HBox>
+
+                <Separator/>
+
+                <!-- Output Viewer -->
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Tool Output" styleClass="subsection-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="elapsedBadge" text="—" styleClass="pill-badge"/>
+                    <Label fx:id="resultStatusBadge" text="IDLE" styleClass="pill-badge"/>
+                </HBox>
+
+                <Label fx:id="savedAssetInfoLabel"
+                       text=""
+                       visible="false"
+                       managed="false"
+                       style="-fx-text-fill: #15803D; -fx-font-size: 11.5px; -fx-font-weight: bold;"/>
+
+                <TextArea fx:id="outputTextArea"
+                          editable="false"
+                          wrapText="true"
+                          prefHeight="150"
+                          VBox.vgrow="ALWAYS"
+                          promptText="Tool response text and metadata will appear here..."
+                          style="-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-size: 12px;"/>
+
+                <VBox fx:id="imagePreviewBox" spacing="4" alignment="CENTER" visible="false" managed="false"
+                      style="-fx-border-color: #CBD5E1; -fx-border-radius: 4; -fx-background-color: #F8FAFC; -fx-padding: 6;">
+                    <Label fx:id="imagePreviewCaption" text="Returned Image" style="-fx-font-size: 11.5px; -fx-font-weight: bold;"/>
+                    <ImageView fx:id="outputImageView" fitWidth="380" fitHeight="220" preserveRatio="true"/>
+                </VBox>
+            </VBox>
+        </SplitPane>
+    </center>
+</BorderPane>

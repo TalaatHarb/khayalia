@@ -1,0 +1,38 @@
+server:
+  address: 127.0.0.1
+  port: 8780
+spring:
+  application:
+    name: khayalia-server
+  datasource:
+    url: jdbc:h2:file:${khayalia.data-dir}/studio;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    hikari:
+      maximum-pool-size: 6
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+khayalia:
+  data-dir: ${KHAYALIA_DATA_DIR:${user.home}/.khayalia}
+  deployment-mode: ${KHAYALIA_DEPLOYMENT_MODE:LOCAL}
+  samples:
+    seed: ${KHAYALIA_SAMPLES_SEED:true}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+springdoc:
+  paths-to-match: /api/v1/**
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true

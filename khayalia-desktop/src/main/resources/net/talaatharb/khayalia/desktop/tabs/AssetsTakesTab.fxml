@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="net.talaatharb.khayalia.desktop.tabs.AssetsTakesTabController">
+
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <padding>
+                <Insets top="10" right="14" bottom="8" left="14"/>
+            </padding>
+            <Label text="Assets, Provenance, Takes &amp; QC" styleClass="section-title"/>
+            <Label fx:id="summaryBadge" text="0 Assets • 0 Takes" styleClass="pill-badge"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Refresh" onAction="#onRefresh"/>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <!-- View 1: Assets & Provenance -->
+            <Tab text="Assets &amp; Provenance">
+                <SplitPane dividerPositions="0.43">
+                    <!-- Left: Project Assets List + Filter + Import -->
+                    <VBox spacing="8">
+                        <padding>
+                            <Insets top="10" right="10" bottom="10" left="14"/>
+                        </padding>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Project Assets" styleClass="subsection-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label text="Category:"/>
+                            <ComboBox fx:id="categoryFilterCombo" prefWidth="135"/>
+                        </HBox>
+
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Button text="New Asset" onAction="#onNewAsset" styleClass="primary-action"/>
+                            <Button fx:id="importVersionButton" text="Import File as Version"
+                                    onAction="#onImportFileAsVersion" disable="true"/>
+                        </HBox>
+
+                        <TableView fx:id="assetsTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="assetCategoryCol" text="Category" prefWidth="95"/>
+                                <TableColumn fx:id="assetNameCol" text="Name" prefWidth="150"/>
+                                <TableColumn fx:id="assetVersionsCountCol" text="Versions" prefWidth="68"/>
+                                <TableColumn fx:id="assetTagsCol" text="Tags" prefWidth="140"/>
+                            </columns>
+                            <placeholder>
+                                <Label text="No assets yet. Create a new asset to begin."/>
+                            </placeholder>
+                        </TableView>
+
+                        <Label fx:id="assetInfoLabel" text="Select an asset to inspect versions and provenance."
+                               wrapText="true"/>
+                    </VBox>
+
+                    <!-- Right: Versions, Provenance Details & Media Preview -->
+                    <VBox spacing="8">
+                        <padding>
+                            <Insets top="10" right="14" bottom="10" left="10"/>
+                        </padding>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Asset Versions" styleClass="subsection-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="selectedAssetBadge" text="No asset selected" styleClass="pill-badge"/>
+                        </HBox>
+
+                        <TableView fx:id="versionsTable" prefHeight="175" minHeight="130">
+                            <columns>
+                                <TableColumn fx:id="verNumCol" text="Ver" prefWidth="48"/>
+                                <TableColumn fx:id="verLabelCol" text="Label" prefWidth="140"/>
+                                <TableColumn fx:id="verMimeCol" text="MIME Type" prefWidth="115"/>
+                                <TableColumn fx:id="verSizeCol" text="Size" prefWidth="78"/>
+                                <TableColumn fx:id="verShaCol" text="SHA-256" prefWidth="105"/>
+                                <TableColumn fx:id="verApprovalCol" text="Approval" prefWidth="90"/>
+                            </columns>
+                            <placeholder>
+                                <Label text="Select an asset to view its versions."/>
+                            </placeholder>
+                        </TableView>
+
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Button fx:id="approveVersionButton" text="Approve Version"
+                                    onAction="#onApproveVersion" styleClass="primary-action" disable="true"/>
+                            <Button fx:id="rejectVersionButton" text="Reject Version"
+                                    onAction="#onRejectVersion" disable="true"/>
+                            <Separator orientation="VERTICAL"/>
+                            <Button fx:id="loadPreviewButton" text="Reload Preview"
+                                    onAction="#onLoadPreview" disable="true"/>
+                            <Button fx:id="playAudioButton" text="Play WAV"
+                                    onAction="#onPlayAudio" disable="true"/>
+                            <Button fx:id="stopAudioButton" text="Stop Audio"
+                                    onAction="#onStopAudio" disable="true"/>
+                        </HBox>
+
+                        <SplitPane dividerPositions="0.55" VBox.vgrow="ALWAYS">
+                            <VBox spacing="6">
+                                <padding>
+                                    <Insets top="6" right="6" bottom="0" left="0"/>
+                                </padding>
+                                <Label text="Provenance Details" styleClass="subsection-title"/>
+                                <TextArea fx:id="provenanceArea" editable="false" wrapText="true"
+                                          promptText="Select an asset version to inspect provenance metadata..."
+                                          VBox.vgrow="ALWAYS"/>
+                            </VBox>
+                            <VBox spacing="6">
+                                <padding>
+                                    <Insets top="6" right="0" bottom="0" left="6"/>
+                                </padding>
+                                <Label text="Media Preview" styleClass="subsection-title"/>
+                                <StackPane VBox.vgrow="ALWAYS"
+                                           style="-fx-background-color: #F1F5F9; -fx-border-color: #CBD5E1; -fx-border-radius: 4; -fx-background-radius: 4;">
+                                    <ImageView fx:id="previewImageView" fitWidth="260" fitHeight="200"
+                                               preserveRatio="true"/>
+                                    <Label fx:id="previewStatusLabel"
+                                           text="Select an image or audio version to preview."
+                                           wrapText="true" textAlignment="CENTER">
+                                        <padding>
+                                            <Insets top="8" right="10" bottom="8" left="10"/>
+                                        </padding>
+                                    </Label>
+                                </StackPane>
+                            </VBox>
+                        </SplitPane>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- View 2: Takes, Technical QC & Approvals -->
+            <Tab text="Takes, Technical QC &amp; Approvals">
+                <VBox spacing="10">
+                    <padding>
+                        <Insets top="10" right="14" bottom="10" left="14"/>
+                    </padding>
+
+                    <!-- Create Take Bar -->
+                    <VBox spacing="6"
+                          style="-fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1; -fx-border-radius: 4; -fx-background-radius: 4;">
+                        <padding>
+                            <Insets top="8" right="10" bottom="8" left="10"/>
+                        </padding>
+                        <Label text="Create Take" styleClass="subsection-title"/>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Shot:"/>
+                            <ComboBox fx:id="takeShotCombo" prefWidth="210" promptText="Select shot..."/>
+                            <Label text="Asset Version:"/>
+                            <ComboBox fx:id="takeAssetVersionCombo" prefWidth="250" promptText="Optional media version..."/>
+                            <Label text="Method:"/>
+                            <ComboBox fx:id="takeMethodCombo" prefWidth="125"/>
+                        </HBox>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Label:"/>
+                            <TextField fx:id="takeLabelField" prefWidth="190" promptText="e.g. Hero Lighting Take 1"/>
+                            <Label text="Duration (s):"/>
+                            <TextField fx:id="takeDurationField" prefWidth="70" text="4.0"/>
+                            <Label text="Notes:"/>
+                            <TextField fx:id="takeNotesField" promptText="Production or review notes..." HBox.hgrow="ALWAYS"/>
+                            <Button text="Create Take" onAction="#onCreateTake" styleClass="primary-action"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Takes Table + QC & Approval Inspector -->
+                    <SplitPane dividerPositions="0.60" VBox.vgrow="ALWAYS">
+                        <VBox spacing="6">
+                            <padding>
+                                <Insets top="4" right="8" bottom="0" left="0"/>
+                            </padding>
+                            <Label text="Project Takes" styleClass="subsection-title"/>
+                            <TableView fx:id="takesTable" VBox.vgrow="ALWAYS">
+                                <columns>
+                                    <TableColumn fx:id="takeShotCol" text="Shot" prefWidth="95"/>
+                                    <TableColumn fx:id="takeNumCol" text="Take #" prefWidth="58"/>
+                                    <TableColumn fx:id="takeLabelCol" text="Label" prefWidth="150"/>
+                                    <TableColumn fx:id="takeMethodCol" text="Method" prefWidth="90"/>
+                                    <TableColumn fx:id="takeQcStatusCol" text="QC Status" prefWidth="88"/>
+                                    <TableColumn fx:id="takeApprovalCol" text="Approval" prefWidth="92"/>
+                                    <TableColumn fx:id="takeNotesCol" text="Notes" prefWidth="180"/>
+                                </columns>
+                                <placeholder>
+                                    <Label text="No takes created yet for this project."/>
+                                </placeholder>
+                            </TableView>
+                        </VBox>
+
+                        <VBox spacing="8">
+                            <padding>
+                                <Insets top="4" right="0" bottom="0" left="8"/>
+                            </padding>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="QC &amp; Approval" styleClass="subsection-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="selectedTakeBadge" text="No take selected" styleClass="pill-badge"/>
+                            </HBox>
+
+                            <Button fx:id="runQcButton" text="Run Technical QC"
+                                    onAction="#onRunTechnicalQc" styleClass="primary-action"
+                                    maxWidth="Infinity" disable="true"/>
+
+                            <Label text="Approval Decision:"/>
+                            <TextField fx:id="approvalCommentField" promptText="Approval / revision comment..."/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Button fx:id="approveTakeButton" text="Approve"
+                                        onAction="#onApproveTake" styleClass="primary-action" disable="true"/>
+                                <Button fx:id="needsRevisionButton" text="Needs Revision"
+                                        onAction="#onNeedsRevisionTake" disable="true"/>
+                                <Button fx:id="rejectTakeButton" text="Reject"
+                                        onAction="#onRejectTake" disable="true"/>
+                            </HBox>
+
+                            <Label text="QC Findings &amp; Reviews" styleClass="subsection-title"/>
+                            <ListView fx:id="qcFindingsList" VBox.vgrow="ALWAYS"/>
+                        </VBox>
+                    </SplitPane>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>
