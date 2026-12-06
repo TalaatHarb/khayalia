@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -20,13 +21,17 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
+import org.kordamp.ikonli.javafx.FontIcon;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
@@ -106,8 +111,21 @@ public class AudioStudioTabController implements StudioTabController {
     @FXML private CheckBox musicSaveAsAssetCheck;
     @FXML private Button generateMusicButton;
 
+    private static final List<String> PREFERRED_NEURAL_MODELS = List.of(
+            "kokoro-82m",
+            "supertonic-3",
+            "pocket-tts",
+            "piper-en",
+            "musicgen-small",
+            "whistle-stt",
+            "whisper-cpp",
+            "pocket-clone"
+    );
+
     // STT controls
     @FXML private ComboBox<AudioAssetChoice> sttAssetCombo;
+    @FXML private ToggleButton sttRecordMicButton;
+    @FXML private ProgressBar sttMicLevelBar;
     @FXML private Label sttSourceStatusLabel;
     @FXML private TextField sttLanguageField;
     @FXML private CheckBox sttWordTimestampsCheck;
@@ -132,6 +150,9 @@ public class AudioStudioTabController implements StudioTabController {
 
     private byte[] sttWavBytes;
     private String sttFileName;
+    private FontIcon sttMicIcon;
+    private FontIcon sttStopIcon;
+    private AnimationTimer sttMicMeterTimer;
 
     private byte[] lastWavBytes;
     private String lastAudioSuggestedName = "khayalia-audio";
@@ -207,6 +228,31 @@ public class AudioStudioTabController implements StudioTabController {
                 sttSourceStatusLabel.setText("Using project audio asset: " + selected.displayLabel());
             }
         });
+
+        sttMicIcon = new FontIcon("mdi2m-microphone-outline");
+        sttMicIcon.setIconSize(14);
+        sttMicIcon.setIconColor(Color.web("#07152F"));
+
+        sttStopIcon = new FontIcon("mdi2s-stop-circle-outline");
+        sttStopIcon.setIconSize(14);
+        sttStopIcon.setIconColor(Color.web("#FFFFFF"));
+
+        if (sttRecordMicButton != null) {
+            sttRecordMicButton.setGraphic(sttMicIcon);
+        }
+        if (sttMicLevelBar != null) {
+            sttMicLevelBar.setProgress(0.0);
+            sttMicLevelBar.setVisible(false);
+            sttMicLevelBar.setManaged(false);
+        }
+        sttMicMeterTimer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (context != null && sttMicLevelBar != null) {
+                    sttMicLevelBar.setProgress(Math.min(1.0, context.audioRecorder().level() * 3.0));
+                }
+            }
+        };
     }
 
     @Override
@@ -297,20 +343,12 @@ public class AudioStudioTabController implements StudioTabController {
         AudioTaskType activeType = activeTaskType();
         List<AudioModelInfo> displayed;
         if (showAllModelsCheck.isSelected()) {
-            displayed = allAudioModels.stream()
-                    .sorted(Comparator.comparing((AudioModelInfo m) -> m.taskType() == null ? "" : m.taskType().name())
-                            .thenComparing(m -> !m.installed())
-                            .thenComparing(AudioModelInfo::id))
-                    .toList();
+            displayed = sortModelsForDisplay(allAudioModels, true);
         } else {
-            displayed = allAudioModels.stream()
+            List<AudioModelInfo> taskMatches = allAudioModels.stream()
                     .filter(m -> m.taskType() == activeType)
-                    .sorted(Comparator.comparing((AudioModelInfo m) -> !m.installed())
-                            .thenComparing(AudioModelInfo::id))
                     .toList();
-            if (displayed.isEmpty()) {
-                displayed = allAudioModels;
-            }
+            displayed = sortModelsForDisplay(taskMatches.isEmpty() ? allAudioModels : taskMatches, false);
         }
 
         AudioModelInfo previous = audioModelComboBox.getValue();
@@ -328,6 +366,36 @@ public class AudioStudioTabController implements StudioTabController {
                     .orElse(displayed.get(0));
             audioModelComboBox.setValue(selected);
         }
+    }
+
+    public static List<AudioModelInfo> sortModelsForDisplay(List<AudioModelInfo> models, boolean groupByTask) {
+        if (models == null || models.isEmpty()) {
+            return List.of();
+        }
+        Comparator<AudioModelInfo> cmp = Comparator
+                .comparing((AudioModelInfo m) -> !m.installed())
+                .thenComparingInt(AudioStudioTabController::modelSortPriority)
+                .thenComparing(m -> m.id() == null ? "" : m.id());
+        if (groupByTask) {
+            cmp = Comparator.comparing((AudioModelInfo m) -> m.taskType() == null ? "" : m.taskType().name())
+                    .thenComparing(cmp);
+        }
+        return models.stream().sorted(cmp).toList();
+    }
+
+    static int modelSortPriority(AudioModelInfo model) {
+        if (model == null || model.id() == null) {
+            return 99;
+        }
+        String id = model.id().trim().toLowerCase(Locale.ROOT);
+        int preferredIdx = PREFERRED_NEURAL_MODELS.indexOf(id);
+        if (preferredIdx >= 0) {
+            return preferredIdx;
+        }
+        if (id.startsWith("local-synth") || "local-energy-stt".equals(id)) {
+            return 100;
+        }
+        return 50;
     }
 
     private void updateModelDetails(AudioModelInfo model) {
@@ -551,6 +619,81 @@ public class AudioStudioTabController implements StudioTabController {
                     sttFileName, Math.max(1, sttWavBytes.length / 1024)));
         } catch (IOException e) {
             if (context != null) context.showError(e);
+        }
+    }
+
+    @FXML
+    private void onToggleSttMicRecord() {
+        if (context == null || sttRecordMicButton == null) {
+            return;
+        }
+        if (sttRecordMicButton.isSelected()) {
+            if (context.audioRecorder().isRecording()) {
+                sttRecordMicButton.setSelected(false);
+                context.setStatus("Microphone is already active on another field. Click Stop there first.");
+                return;
+            }
+            try {
+                context.audioRecorder().start();
+                sttRecordMicButton.setText("Stop Mic");
+                sttRecordMicButton.setGraphic(sttStopIcon);
+                if (!sttRecordMicButton.getStyleClass().contains("recording")) {
+                    sttRecordMicButton.getStyleClass().add("recording");
+                }
+                if (sttMicLevelBar != null) {
+                    sttMicLevelBar.setVisible(true);
+                    sttMicLevelBar.setManaged(true);
+                    sttMicLevelBar.setProgress(0.05);
+                }
+                if (sttMicMeterTimer != null) {
+                    sttMicMeterTimer.start();
+                }
+                sttSourceStatusLabel.setText("Recording microphone (16 kHz mono WAV)... click Stop Mic to capture.");
+                context.setStatus("Recording microphone in Audio Studio STT...");
+            } catch (Exception ex) {
+                resetSttMicUi();
+                context.showError(new IllegalStateException(
+                        "Could not open microphone: " + StudioContext.rootMessage(ex), ex));
+            }
+        } else {
+            resetSttMicUi();
+            byte[] recordedWav = context.audioRecorder().stopAsWav();
+            if (recordedWav.length == 0) {
+                sttSourceStatusLabel.setText("No microphone audio captured.");
+                context.setStatus("No audio captured from microphone.");
+                return;
+            }
+            sttWavBytes = recordedWav;
+            sttFileName = "mic-recording.wav";
+            stopActiveClip();
+            lastWavBytes = recordedWav;
+            lastAudioSuggestedName = "mic-recording";
+            double durationSec = Math.max(0.0, (recordedWav.length - 44) / (16000.0 * 2.0));
+            playButton.setDisable(false);
+            stopButton.setDisable(true);
+            saveWavButton.setDisable(false);
+            playerStatusBadge.setText(String.format(Locale.ROOT, "Mic • %.2fs", durationSec));
+            sttSourceStatusLabel.setText(String.format(Locale.ROOT,
+                    "Recorded microphone WAV: %.2fs (%d KB) — transcribing...",
+                    durationSec, Math.max(1, recordedWav.length / 1024)));
+            onTranscribeAudio();
+        }
+    }
+
+    private void resetSttMicUi() {
+        if (sttMicMeterTimer != null) {
+            sttMicMeterTimer.stop();
+        }
+        if (sttMicLevelBar != null) {
+            sttMicLevelBar.setProgress(0.0);
+            sttMicLevelBar.setVisible(false);
+            sttMicLevelBar.setManaged(false);
+        }
+        if (sttRecordMicButton != null) {
+            sttRecordMicButton.setSelected(false);
+            sttRecordMicButton.getStyleClass().remove("recording");
+            sttRecordMicButton.setText("Record Mic");
+            sttRecordMicButton.setGraphic(sttMicIcon);
         }
     }
 

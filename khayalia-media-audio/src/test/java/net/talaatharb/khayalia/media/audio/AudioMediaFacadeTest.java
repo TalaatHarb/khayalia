@@ -35,6 +35,9 @@ import net.talaatharb.khayalia.dto.MediaDtos.SttRequest;
 import net.talaatharb.khayalia.dto.MediaDtos.SttResultDto;
 import net.talaatharb.khayalia.dto.MediaDtos.TtsRequest;
 import net.talaatharb.khayalia.dto.MediaDtos.VoiceCloneRequest;
+import net.talaatharb.khayalia.media.audio.onnx.KokoroOnnxRunner;
+import net.talaatharb.khayalia.media.audio.onnx.MusicGenOnnxRunner;
+import net.talaatharb.khayalia.media.audio.onnx.SupertonicOnnxRunner;
 
 class AudioMediaFacadeTest {
 
@@ -187,8 +190,9 @@ class AudioMediaFacadeTest {
     }
 
     @Test
-    void localMusicAndSfxGenerateDeterministicPlayableWavs() throws IOException {
-        AudioMediaFacade facade = new AudioMediaFacade();
+    void localMusicAndSfxGenerateDeterministicPlayableWavs(@TempDir Path emptyCache) throws IOException {
+        // Use empty cache so test deterministically exercises built-in 24 kHz music/SFX synthesizer.
+        AudioMediaFacade facade = new AudioMediaFacade(List.of(new LocalAudioCatalogProvider(List.of(emptyCache))));
 
         MusicGenerateRequest musicReq = new MusicGenerateRequest(
                 null, "local-audio", "musicgen-small", AudioTaskType.MUSIC,
@@ -241,6 +245,62 @@ class AudioMediaFacadeTest {
         assertEquals(2, result.words().size(), "Should detect two distinct speech segments");
         assertTrue(result.words().get(0).endSeconds() > result.words().get(0).startSeconds());
         assertTrue(result.words().get(1).startSeconds() > result.words().get(0).endSeconds());
+    }
+
+    @Test
+    void onnxRunnersFallBackGracefullyWhenCacheIsEmptyOrCorrupt(@TempDir Path emptyCache, @TempDir Path corruptCache)
+            throws IOException {
+        try (KokoroOnnxRunner kokoro = new KokoroOnnxRunner(List.of(emptyCache));
+                SupertonicOnnxRunner supertonic = new SupertonicOnnxRunner(List.of(emptyCache));
+                MusicGenOnnxRunner musicGen = new MusicGenOnnxRunner(List.of(emptyCache))) {
+            assertFalse(kokoro.isAvailable());
+            assertFalse(supertonic.isAvailable());
+            assertFalse(musicGen.isAvailable());
+            assertTrue(kokoro.trySynthesize("Hello world.", "af_heart", "en-us", 1.0f).isEmpty());
+            assertTrue(supertonic.trySynthesize("Hello world.", "F1", "en", 1.0f).isEmpty());
+            assertTrue(musicGen.tryGenerate("ambient synth pad", 2.0, 42L).isEmpty());
+        }
+
+        // Stub/corrupt Kokoro files should fail ONNX open and fall back cleanly to built-in synth.
+        Path kokoroDir = corruptCache.resolve("kokoro-82m");
+        Files.createDirectories(kokoroDir.resolve("voices"));
+        Files.writeString(kokoroDir.resolve("model_quantized.onnx"), "not-a-valid-onnx-model");
+        Files.writeString(kokoroDir.resolve("tokenizer.json"), "{}");
+        Files.write(kokoroDir.resolve("voices").resolve("af_heart.bin"), new byte[1024]);
+
+        LocalAudioCatalogProvider local = new LocalAudioCatalogProvider(List.of(corruptCache));
+        AudioMediaFacade facade = new AudioMediaFacade(List.of(local));
+        Map<String, String> noSapi = Map.of("useWindowsSpeech", "false");
+
+        AudioOutput kokoroOut = facade.synthesizeSpeech(
+                new TtsRequest(null, "local-audio", "kokoro-82m", "Fallback check.", "af_heart", "en-us", 1.0, false, null),
+                noSapi);
+        assertTrue(WavIO.isWav(kokoroOut.wavBytes()));
+        assertTrue(kokoroOut.notes().contains("formant-prosody"), "Should fall back to built-in synth on corrupt ONNX");
+
+        AudioOutput supertonicOut = facade.synthesizeSpeech(
+                new TtsRequest(null, "local-audio", "supertonic-3", "Fallback check.", "F1", "en", 1.0, false, null),
+                noSapi);
+        assertTrue(WavIO.isWav(supertonicOut.wavBytes()));
+        assertTrue(supertonicOut.notes().contains("formant-prosody"));
+
+        AudioOutput musicOut = facade.generateMusicOrSfx(
+                new MusicGenerateRequest(null, "local-audio", "musicgen-small", AudioTaskType.MUSIC,
+                        "gentle piano loop", 2.0, 7L, false, null));
+        assertTrue(WavIO.isWav(musicOut.wavBytes()));
+        assertTrue(musicOut.notes().contains("built-in local deterministic PCM synthesizer"));
+    }
+
+    @Test
+    void whistleOutputParserHandlesCactusStdoutFormats() {
+        String cactusOutput = "Loading whistle.cact...\r\n"
+                + "Audio 16000 Hz, 2.1s\r\n"
+                + "{\"text\":\"Hello Khayalia\",\"language\":\"en\",\"words\":[{\"word\":\"Hello\",\"start\":0.1,\"end\":0.5,\"probability\":0.98}]}\r\n";
+        JsonNode parsed = LocalAudioCatalogProvider.parseWhistleOutputJson(cactusOutput);
+        assertNotNull(parsed);
+        assertEquals("Hello Khayalia", parsed.path("text").asText());
+        assertEquals("en", parsed.path("language").asText());
+        assertEquals(1, parsed.path("words").size());
     }
 
     @Test

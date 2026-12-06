@@ -43,6 +43,7 @@ public class AiSettingsTabController implements StudioTabController {
     @FXML private TabPane settingsSubTabPane;
 
     // Sub-tab 1: AI Co-Director & Proposals
+    @FXML private Label activeLlmBadge;
     @FXML private ComboBox<String> contextSectionCombo;
     @FXML private TextField aiProviderField;
     @FXML private TextField aiModelField;
@@ -98,6 +99,7 @@ public class AiSettingsTabController implements StudioTabController {
 
     private StudioContext context;
     private ProviderConfigDto editingProvider;
+    private String detectedOllamaModel;
 
     @FXML
     public void initialize() {
@@ -112,8 +114,8 @@ public class AiSettingsTabController implements StudioTabController {
 
         sttProviderCombo.getItems().setAll("local-audio", "external-http-audio");
         sttProviderCombo.setValue("local-audio");
-        sttModelCombo.getItems().setAll("whisper-cpp", "whistle-stt", "whisper-1", "gpt-4o-mini-transcribe", "local-energy-stt");
-        sttModelCombo.setValue("whisper-cpp");
+        sttModelCombo.getItems().setAll("auto", "whistle-stt", "whisper-cpp", "whisper-1", "gpt-4o-mini-transcribe", "local-energy-stt");
+        sttModelCombo.setValue("auto");
         sttLanguageField.setText("auto");
         sttWhisperCliField.setText("whisper-cli");
         sttReplaceSelectionCheck.setSelected(true);
@@ -459,6 +461,23 @@ public class AiSettingsTabController implements StudioTabController {
     }
 
     @FXML
+    private void onPresetOllamaLocal() {
+        String defaultModel = (detectedOllamaModel != null && !detectedOllamaModel.isBlank())
+                ? detectedOllamaModel
+                : "qwen2.5:3b";
+        selectOrPresetProvider(
+                "ollama-local",
+                "Local Ollama LLM",
+                "LLM",
+                "LOCAL",
+                "http://127.0.0.1:11434/v1",
+                defaultModel,
+                Map.of(),
+                "Local Ollama OpenAI-compatible chat LLM (http://127.0.0.1:11434/v1). Auto-detected when Ollama is running."
+        );
+    }
+
+    @FXML
     private void onPresetExternalImage() {
         selectOrPresetProvider(
                 "external-http-image",
@@ -543,7 +562,7 @@ public class AiSettingsTabController implements StudioTabController {
                 "AUDIO",
                 "LOCAL",
                 "",
-                "whisper-cpp",
+                "auto",
                 Map.of(
                         "sttProvider", "local-audio",
                         "language", "auto",
@@ -551,7 +570,7 @@ public class AiSettingsTabController implements StudioTabController {
                         "whisperModelPath", defaultModel.toString(),
                         "replaceSelection", "true"
                 ),
-                "Shared dictation STT profile used by Story & Scene microphone buttons. Set sttProvider=external-http-audio for OpenAI Whisper API."
+                "Shared dictation STT profile used by Story & Scene microphone buttons. Model 'auto' prefers installed Whistle/Whisper models before falling back. Set sttProvider=external-http-audio for OpenAI Whisper API."
         );
     }
 
@@ -566,7 +585,7 @@ public class AiSettingsTabController implements StudioTabController {
             sttProviderCombo.getItems().add(backend);
         }
         sttProviderCombo.setValue(backend);
-        String model = cfg.defaultModel() != null && !cfg.defaultModel().isBlank() ? cfg.defaultModel() : "whisper-cpp";
+        String model = cfg.defaultModel() != null && !cfg.defaultModel().isBlank() ? cfg.defaultModel() : "auto";
         sttModelCombo.setValue(model);
         sttLanguageField.setText(settings.getOrDefault("language", "auto"));
         sttWhisperCliField.setText(settings.getOrDefault("whisperCliPath", "whisper-cli"));
@@ -583,7 +602,7 @@ public class AiSettingsTabController implements StudioTabController {
                 ? sttProviderCombo.getValue().trim() : "local-audio";
         String model = sttModelCombo.getEditor() != null && !sttModelCombo.getEditor().getText().isBlank()
                 ? sttModelCombo.getEditor().getText().trim()
-                : (sttModelCombo.getValue() != null ? sttModelCombo.getValue().trim() : "whisper-cpp");
+                : (sttModelCombo.getValue() != null ? sttModelCombo.getValue().trim() : "auto");
         String lang = trimToEmpty(sttLanguageField.getText());
         if (lang.isEmpty()) lang = "auto";
 
@@ -736,11 +755,40 @@ public class AiSettingsTabController implements StudioTabController {
         List<ProviderCapability> providers = caps.providers() != null ? caps.providers() : List.of();
         capabilityListView.getItems().setAll(providers);
         capabilityCountBadge.setText(providers.size() + " Capabilities");
+        updateActiveLlmBadge(caps);
 
         if (caps.mcpEndpointHint() != null && !caps.mcpEndpointHint().isBlank()) {
             mcpHintLabel.setText("Server MCP Hint: " + caps.mcpEndpointHint());
         }
         mcpInstructionsArea.setText(buildMcpInstructions(context.serverUrl(), caps.mcpEndpointHint()));
+    }
+
+    private void updateActiveLlmBadge(CapabilitiesResponse caps) {
+        Optional<String> ollamaModel = extractDetectedOllamaModel(caps);
+        detectedOllamaModel = ollamaModel.orElse(null);
+        if (activeLlmBadge == null) {
+            return;
+        }
+        if (ollamaModel.isPresent()) {
+            activeLlmBadge.setText("Ollama: " + ollamaModel.get());
+            activeLlmBadge.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #166534;");
+        } else {
+            activeLlmBadge.setText("Local Studio Copilot");
+            activeLlmBadge.setStyle("");
+        }
+    }
+
+    public static Optional<String> extractDetectedOllamaModel(CapabilitiesResponse caps) {
+        if (caps == null || caps.providers() == null) {
+            return Optional.empty();
+        }
+        return caps.providers().stream()
+                .filter(p -> "ollama-local".equalsIgnoreCase(p.providerId()) && p.available())
+                .map(ProviderCapability::modelFamily)
+                .filter(f -> f != null && !f.isBlank())
+                .map(f -> f.split(",")[0].trim())
+                .filter(s -> !s.isBlank())
+                .findFirst();
     }
 
     private void styleAvailabilityBadge(Label badge, String name, boolean available) {

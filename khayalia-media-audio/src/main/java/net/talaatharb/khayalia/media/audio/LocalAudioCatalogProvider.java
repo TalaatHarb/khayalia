@@ -40,6 +40,9 @@ import net.talaatharb.khayalia.dto.MediaDtos.SttResultDto;
 import net.talaatharb.khayalia.dto.MediaDtos.SttWordTiming;
 import net.talaatharb.khayalia.dto.MediaDtos.TtsRequest;
 import net.talaatharb.khayalia.dto.MediaDtos.VoiceCloneRequest;
+import net.talaatharb.khayalia.media.audio.onnx.KokoroOnnxRunner;
+import net.talaatharb.khayalia.media.audio.onnx.MusicGenOnnxRunner;
+import net.talaatharb.khayalia.media.audio.onnx.SupertonicOnnxRunner;
 
 /**
  * Local-first audio provider exposing the {@code stt-tts} model catalog (detecting cached weights under
@@ -96,6 +99,9 @@ public class LocalAudioCatalogProvider implements AudioProvider {
 
     private final List<Path> modelCacheRoots;
     private final HttpClient httpClient;
+    private final KokoroOnnxRunner kokoroRunner;
+    private final SupertonicOnnxRunner supertonicRunner;
+    private final MusicGenOnnxRunner musicGenRunner;
 
     public LocalAudioCatalogProvider() {
         this(defaultCacheRoots(), defaultHttpClient());
@@ -108,6 +114,9 @@ public class LocalAudioCatalogProvider implements AudioProvider {
     public LocalAudioCatalogProvider(List<Path> modelCacheRoots, HttpClient httpClient) {
         this.modelCacheRoots = List.copyOf(Objects.requireNonNull(modelCacheRoots, "modelCacheRoots"));
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
+        this.kokoroRunner = new KokoroOnnxRunner(this.modelCacheRoots);
+        this.supertonicRunner = new SupertonicOnnxRunner(this.modelCacheRoots);
+        this.musicGenRunner = new MusicGenOnnxRunner(this.modelCacheRoots);
     }
 
     public static List<Path> defaultCacheRoots() {
@@ -273,7 +282,10 @@ public class LocalAudioCatalogProvider implements AudioProvider {
             throw new IllegalArgumentException("TTS text must not be blank");
         }
         Map<String, String> settings = safeSettings(providerSettings);
-        String modelId = defaultIfBlank(request.modelId(), MODEL_SYNTH_TTS);
+        String rawModelId = request.modelId();
+        boolean modelWasBlank = rawModelId == null || rawModelId.isBlank();
+        String modelId = defaultIfBlank(rawModelId, MODEL_SYNTH_TTS);
+        boolean explicitLocalSynth = !modelWasBlank && modelId.toLowerCase(Locale.ROOT).startsWith("local-synth");
         String voiceId = defaultIfBlank(request.voiceId(), defaultVoiceForModel(modelId));
         double speed = request.speed() <= 0 ? 1.0 : clamp(request.speed(), 0.5, 2.0);
         long startNanos = System.nanoTime();
@@ -281,6 +293,39 @@ public class LocalAudioCatalogProvider implements AudioProvider {
         Optional<AudioOutput> bridged = tryMcpBridgeTts(request, modelId, voiceId, speed, settings, startNanos);
         if (bridged.isPresent()) {
             return bridged.get();
+        }
+
+        boolean useKokoro = "kokoro-82m".equalsIgnoreCase(modelId)
+                || "kokoro".equalsIgnoreCase(modelId)
+                || (modelWasBlank && !explicitLocalSynth && kokoroRunner.isAvailable());
+        if (useKokoro) {
+            String kokoroVoice = (request.voiceId() == null || request.voiceId().isBlank())
+                    ? KokoroOnnxRunner.DEFAULT_VOICE
+                    : voiceId;
+            Optional<AudioClip> kokoroClip = kokoroRunner.trySynthesize(
+                    request.text(), kokoroVoice, request.language(), (float) speed);
+            if (kokoroClip.isPresent()) {
+                AudioClip clip = kokoroClip.get();
+                byte[] wav = WavIO.writeWavBytes(clip);
+                return new AudioOutput(
+                        PROVIDER_ID, "kokoro-82m", AudioTaskType.TTS, "audio/wav",
+                        clip.sampleRate(), clip.durationSeconds(), elapsedMillis(startNanos), wav,
+                        "Synthesized locally via Kokoro-82M ONNX (voice=" + kokoroVoice
+                                + ", speed=" + String.format(Locale.ROOT, "%.2f", speed) + ")");
+            }
+        } else if ("supertonic-3".equalsIgnoreCase(modelId) || "supertonic".equalsIgnoreCase(modelId)) {
+            Optional<AudioClip> supertonicClip = supertonicRunner.trySynthesize(
+                    request.text(), voiceId, request.language(), (float) speed);
+            if (supertonicClip.isPresent()) {
+                AudioClip clip = supertonicClip.get();
+                byte[] wav = WavIO.writeWavBytes(clip);
+                return new AudioOutput(
+                        PROVIDER_ID, "supertonic-3", AudioTaskType.TTS, "audio/wav",
+                        clip.sampleRate(), clip.durationSeconds(), elapsedMillis(startNanos), wav,
+                        "Synthesized locally via Supertonic-3 ONNX (voice=" + voiceId
+                                + ", lang=" + defaultLanguage(request.language())
+                                + ", speed=" + String.format(Locale.ROOT, "%.2f", speed) + ")");
+            }
         }
 
         boolean useWindowsSpeech = isTrue(settings.getOrDefault("useWindowsSpeech", "true"));
@@ -368,6 +413,20 @@ public class LocalAudioCatalogProvider implements AudioProvider {
             return bridged.get();
         }
 
+        if ("musicgen-small".equalsIgnoreCase(modelId)) {
+            Optional<AudioClip> musicGenClip = musicGenRunner.tryGenerate(request.prompt(), duration, effectiveSeed);
+            if (musicGenClip.isPresent()) {
+                AudioClip clip = musicGenClip.get();
+                byte[] wav = WavIO.writeWavBytes(clip);
+                String notes = String.format(Locale.ROOT,
+                        "Generated locally via MusicGen-Small ONNX (seed=%d, duration=%.2fs)",
+                        effectiveSeed, clip.durationSeconds());
+                return new AudioOutput(
+                        PROVIDER_ID, modelId, taskType, "audio/wav",
+                        clip.sampleRate(), clip.durationSeconds(), elapsedMillis(startNanos), wav, notes);
+            }
+        }
+
         AudioClip clip = taskType == AudioTaskType.SFX
                 ? synthesizeSfx(request.prompt(), duration, effectiveSeed, DEFAULT_SAMPLE_RATE)
                 : synthesizeMusic(request.prompt(), duration, effectiveSeed, DEFAULT_SAMPLE_RATE);
@@ -386,7 +445,15 @@ public class LocalAudioCatalogProvider implements AudioProvider {
             throw new IllegalArgumentException("Audio bytes are required for transcription");
         }
         Map<String, String> settings = safeSettings(providerSettings);
-        String modelId = request != null ? defaultIfBlank(request.modelId(), MODEL_ENERGY_STT) : MODEL_ENERGY_STT;
+        String rawModelId = request != null ? request.modelId() : null;
+        String trimmedModelId = rawModelId == null ? "" : rawModelId.trim();
+        boolean isBlankOrAuto = trimmedModelId.isEmpty() || "auto".equalsIgnoreCase(trimmedModelId);
+        boolean preferWhistle = isBlankOrAuto
+                || MODEL_WHISTLE_STT.equalsIgnoreCase(trimmedModelId)
+                || "whistle".equalsIgnoreCase(trimmedModelId);
+        boolean preferWhisper = !preferWhistle && (MODEL_WHISPER_CPP.equalsIgnoreCase(trimmedModelId)
+                || trimmedModelId.toLowerCase(Locale.ROOT).startsWith("whisper"));
+        String modelId = isBlankOrAuto ? MODEL_ENERGY_STT : trimmedModelId;
         String requestedLang = request != null ? request.language() : null;
         boolean wordTimestamps = request == null || request.wordTimestamps();
         long startNanos = System.nanoTime();
@@ -406,27 +473,31 @@ public class LocalAudioCatalogProvider implements AudioProvider {
             return bridged.get();
         }
 
-        boolean preferWhisper = MODEL_WHISPER_CPP.equalsIgnoreCase(modelId)
-                || modelId.toLowerCase(Locale.ROOT).startsWith("whisper")
-                || firstNonBlank(settings.get("whisperModelPath"), settings.get("whisperCliPath")) != null;
-
         if (preferWhisper) {
             Optional<SttResultDto> whisperRes = tryRunWhisper(clip, modelId, requestedLang, settings, startNanos);
             if (whisperRes.isPresent()) {
                 return whisperRes.get();
             }
-        }
-
-        Optional<WhistleInstallation> whistle = findWhistleInstallation(settings);
-        if (whistle.isPresent()) {
-            Optional<SttResultDto> result = tryRunWhistle(whistle.get(), clip, modelId, requestedLang, wordTimestamps, startNanos);
-            if (result.isPresent()) {
-                return result.get();
+            Optional<WhistleInstallation> whistle = findWhistleInstallation(settings);
+            if (whistle.isPresent()) {
+                Optional<SttResultDto> result = tryRunWhistle(
+                        whistle.get(), clip, modelId, requestedLang, wordTimestamps, startNanos);
+                if (result.isPresent()) {
+                    return result.get();
+                }
             }
-        }
-
-        if (!preferWhisper) {
-            Optional<SttResultDto> whisperRes = tryRunWhisper(clip, modelId, requestedLang, settings, startNanos);
+        } else if (!MODEL_ENERGY_STT.equalsIgnoreCase(trimmedModelId)) {
+            Optional<WhistleInstallation> whistle = findWhistleInstallation(settings);
+            if (whistle.isPresent()) {
+                String whistleModelId = isBlankOrAuto ? MODEL_WHISTLE_STT : modelId;
+                Optional<SttResultDto> result = tryRunWhistle(
+                        whistle.get(), clip, whistleModelId, requestedLang, wordTimestamps, startNanos);
+                if (result.isPresent()) {
+                    return result.get();
+                }
+            }
+            String whisperModelId = isBlankOrAuto ? MODEL_WHISPER_CPP : modelId;
+            Optional<SttResultDto> whisperRes = tryRunWhisper(clip, whisperModelId, requestedLang, settings, startNanos);
             if (whisperRes.isPresent()) {
                 return whisperRes.get();
             }
@@ -503,6 +574,7 @@ public class LocalAudioCatalogProvider implements AudioProvider {
             try (Stream<Path> walk = Files.walk(dir, 4)) {
                 Optional<Path> engine = walk
                         .filter(p -> Files.isRegularFile(p) && exeName.equals(p.getFileName().toString()))
+                        .sorted(Collections.reverseOrder())
                         .findFirst();
                 if (engine.isPresent()) {
                     return Optional.of(new WhistleInstallation(dir, model, engine.get()));
@@ -829,16 +901,21 @@ public class LocalAudioCatalogProvider implements AudioProvider {
     private Optional<SttResultDto> tryRunWhistle(
             WhistleInstallation whistle, AudioClip clip, String modelId,
             String requestedLang, boolean wordTimestamps, long startNanos) {
-        Path scratchWav = whistle.directory().resolve("khayalia-stt-" + UUID.randomUUID() + ".wav");
+        Path scratchWav = null;
         try {
+            if (!isWindows() && !whistle.engineFile().toFile().canExecute()) {
+                whistle.engineFile().toFile().setExecutable(true);
+            }
+            scratchWav = Files.createTempFile("khayalia-whistle-", ".wav");
             WavIO.write(clip.atSampleRate(16_000), scratchWav);
             List<String> command = new ArrayList<>(List.of(
-                    whistle.engineFile().toString(),
-                    "--model", whistle.modelFile().toString(),
-                    "--audio", scratchWav.toString()));
-            if (requestedLang != null && !requestedLang.isBlank() && !"auto".equalsIgnoreCase(requestedLang)) {
+                    whistle.engineFile().toAbsolutePath().toString(),
+                    "--model", whistle.modelFile().toAbsolutePath().toString(),
+                    "--audio", scratchWav.toAbsolutePath().toString()));
+            String whistleLang = normalizeWhistleLanguage(requestedLang);
+            if (whistleLang != null) {
                 command.add("--audio-language");
-                command.add(requestedLang);
+                command.add(whistleLang);
             }
             if (wordTimestamps) {
                 command.add("--audio-word-timestamps");
@@ -855,23 +932,84 @@ public class LocalAudioCatalogProvider implements AudioProvider {
                 LOG.warn("Whistle STT exited {}: {}", process.exitValue(), stderr.join().trim());
                 return Optional.empty();
             }
-            String trimmed = stdout.join().trim();
-            int start = trimmed.lastIndexOf("\n{");
-            String jsonLine = start >= 0 ? trimmed.substring(start + 1) : trimmed;
-            JsonNode root = JSON.readTree(jsonLine);
+            JsonNode root = parseWhistleOutputJson(stdout.join());
             if (root != null && root.has("text")) {
                 return Optional.of(parseSttJson(root, modelId, requestedLang, startNanos));
             }
+            LOG.warn("Whistle STT returned unexpected output without JSON text field");
         } catch (Exception e) {
             LOG.warn("Whistle STT execution failed ({}); falling back to local energy analyzer", e.getMessage());
         } finally {
-            try {
-                Files.deleteIfExists(scratchWav);
-            } catch (IOException ignored) {
-                // Best-effort cleanup.
+            if (scratchWav != null) {
+                try {
+                    Files.deleteIfExists(scratchWav);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup.
+                }
             }
         }
         return Optional.empty();
+    }
+
+    static JsonNode parseWhistleOutputJson(String output) {
+        if (output == null || output.isBlank()) {
+            return null;
+        }
+        String trimmed = output.trim();
+        int start = trimmed.lastIndexOf("\n{");
+        String candidate = start >= 0 ? trimmed.substring(start + 1).trim() : trimmed;
+        JsonNode direct = tryParseJsonObjectWithText(candidate);
+        if (direct != null) {
+            return direct;
+        }
+        String[] lines = trimmed.split("\\R");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            int open = line.indexOf('{');
+            int close = line.lastIndexOf('}');
+            if (open >= 0 && close > open) {
+                JsonNode parsed = tryParseJsonObjectWithText(line.substring(open, close + 1));
+                if (parsed != null) {
+                    return parsed;
+                }
+            }
+        }
+        int firstBrace = trimmed.indexOf('{');
+        int lastBrace = trimmed.lastIndexOf('}');
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+            return tryParseJsonObjectWithText(trimmed.substring(firstBrace, lastBrace + 1));
+        }
+        return null;
+    }
+
+    private static JsonNode tryParseJsonObjectWithText(String raw) {
+        try {
+            JsonNode node = JSON.readTree(raw);
+            if (node != null && node.isObject() && node.has("text")) {
+                return node;
+            }
+        } catch (IOException ignored) {
+            // Try fallback extraction.
+        }
+        return null;
+    }
+
+    private static String normalizeWhistleLanguage(String requestedLang) {
+        if (requestedLang == null || requestedLang.isBlank() || "auto".equalsIgnoreCase(requestedLang.trim())) {
+            return null;
+        }
+        String lower = requestedLang.trim().toLowerCase(Locale.ROOT);
+        if (WHISTLE_LANGUAGES.contains(lower) && !"auto".equals(lower)) {
+            return lower;
+        }
+        int sep = Math.max(lower.indexOf('-'), lower.indexOf('_'));
+        if (sep > 0) {
+            String base = lower.substring(0, sep);
+            if (WHISTLE_LANGUAGES.contains(base) && !"auto".equals(base)) {
+                return base;
+            }
+        }
+        return null;
     }
 
     private SttResultDto parseSttJson(JsonNode root, String modelId, String requestedLang, long startNanos) {

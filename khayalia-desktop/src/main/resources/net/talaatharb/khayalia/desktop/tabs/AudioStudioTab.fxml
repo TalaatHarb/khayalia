@@ -242,6 +242,16 @@
                             <ComboBox fx:id="sttAssetCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"
                                       promptText="Select existing project audio asset version..."/>
                             <Button text="Pick Audio WAV..." onAction="#onPickSttWav"/>
+                            <ToggleButton fx:id="sttRecordMicButton"
+                                          text="Record Mic"
+                                          onAction="#onToggleSttMicRecord"
+                                          styleClass="dictate-button"/>
+                            <ProgressBar fx:id="sttMicLevelBar"
+                                         prefWidth="78"
+                                         prefHeight="14"
+                                         progress="0.0"
+                                         visible="false"
+                                         managed="false"/>
                             <Button text="Use Last Generated WAV" onAction="#onUseLastWavForStt"/>
                             <Button text="Clear File" onAction="#onClearSttWav"/>
                         </HBox>

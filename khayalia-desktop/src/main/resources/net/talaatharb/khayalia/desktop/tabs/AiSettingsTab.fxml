@@ -39,7 +39,11 @@
                             <Insets top="4" right="10" bottom="4" left="4"/>
                         </padding>
 
-                        <Label text="AI Co-Director Workspace" styleClass="subsection-title"/>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="AI Co-Director Workspace" styleClass="subsection-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="activeLlmBadge" text="Local Studio Copilot" styleClass="pill-badge"/>
+                        </HBox>
 
                         <HBox spacing="8" alignment="CENTER_LEFT">
                             <Label text="Context Section:"/>
@@ -139,6 +143,7 @@
 
                         <Label text="Quick Provider Setup" styleClass="subsection-title"/>
                         <FlowPane hgap="6" vgap="6">
+                            <Button text="ollama-local" onAction="#onPresetOllamaLocal"/>
                             <Button text="external-http-image" onAction="#onPresetExternalImage"/>
                             <Button text="external-http-audio" onAction="#onPresetExternalAudio"/>
                             <Button text="external-llm" onAction="#onPresetExternalLlm"/>
@@ -224,7 +229,7 @@
                                 <HBox spacing="8" alignment="CENTER_LEFT">
                                     <Label text="Dictation / Speech-to-Text (Whisper &amp; Whistle)" styleClass="subsection-title"/>
                                     <Region HBox.hgrow="ALWAYS"/>
-                                    <Label fx:id="sttStatusBadge" text="local-audio / whisper-cpp" styleClass="pill-badge"/>
+                                    <Label fx:id="sttStatusBadge" text="local-audio / auto" styleClass="pill-badge"/>
                                 </HBox>
                                 <Label text="Used by the Dictate microphone buttons in Story &amp; Bible and Scenes &amp; Shots paragraph inputs."
                                        wrapText="true"

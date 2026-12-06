@@ -278,18 +278,47 @@ public class StoryboardImageTabController implements StudioTabController {
     }
 
     private void selectDefaultModel(List<ImageModelInfo> models) {
-        if (models.isEmpty()) return;
-        models.stream()
-                .filter(ImageModelInfo::installed)
+        chooseDefaultModel(models).ifPresent(modelComboBox::setValue);
+    }
+
+    public static Optional<ImageModelInfo> chooseDefaultModel(List<ImageModelInfo> models) {
+        if (models == null || models.isEmpty()) {
+            return Optional.empty();
+        }
+        return models.stream()
+                .filter(m -> "local-sdcpp".equalsIgnoreCase(m.providerId()) && m.installed() && "sdxs-512".equalsIgnoreCase(m.id()))
                 .findFirst()
-                .or(() -> Optional.of(models.get(0)))
-                .ifPresent(modelComboBox::setValue);
+                .or(() -> models.stream()
+                        .filter(m -> "local-sdcpp".equalsIgnoreCase(m.providerId()) && m.installed() && "sd15-lcm".equalsIgnoreCase(m.id()))
+                        .findFirst())
+                .or(() -> models.stream()
+                        .filter(m -> "local-sdcpp".equalsIgnoreCase(m.providerId()) && m.installed())
+                        .findFirst())
+                .or(() -> models.stream()
+                        .filter(m -> "local-sketch".equalsIgnoreCase(m.providerId()) && m.installed())
+                        .findFirst())
+                .or(() -> models.stream()
+                        .filter(ImageModelInfo::installed)
+                        .findFirst())
+                .or(() -> Optional.of(models.get(0)));
     }
 
     private void applyModelDefaults(ImageModelInfo model) {
         modelLocalityBadge.setText(model.locality() + (model.installed() ? " • INSTALLED" : " • NOT INSTALLED"));
-        modelNotesLabel.setText((model.license() != null ? "[" + model.license() + "] " : "")
-                + (model.notes() != null ? model.notes() : ""));
+        List<ImageEditMode> supportedModes = model.supportedEditModes() == null
+                ? List.of()
+                : model.supportedEditModes().stream()
+                        .filter(m -> m != null && m != ImageEditMode.NONE)
+                        .toList();
+        String baseNotes = (model.license() != null ? "[" + model.license() + "] " : "")
+                + (model.notes() != null ? model.notes() : "");
+        if (supportedModes.isEmpty() && "local-sdcpp".equalsIgnoreCase(model.providerId())) {
+            modelNotesLabel.setText(baseNotes
+                    + (baseNotes.isBlank() ? "" : " ")
+                    + "(Text-to-image only; select sd15-lcm, flux2-klein-4b, or local-sketch for editing)");
+        } else {
+            modelNotesLabel.setText(baseNotes);
+        }
 
         if (model.defaultWidth() > 0) {
             selectOrAddSize(widthComboBox, model.defaultWidth());
@@ -302,6 +331,17 @@ public class StoryboardImageTabController implements StudioTabController {
         }
         if (model.defaultGuidance() >= 0 && guidanceSpinner.getValueFactory() != null) {
             guidanceSpinner.getValueFactory().setValue(Math.min(20.0, model.defaultGuidance()));
+        }
+
+        if (editModeComboBox != null) {
+            ImageEditMode previousMode = editModeComboBox.getValue();
+            List<ImageEditMode> modesToShow = supportedModes.isEmpty()
+                    ? List.of(ImageEditMode.IMG2IMG, ImageEditMode.INPAINT, ImageEditMode.INSTRUCTION)
+                    : supportedModes;
+            editModeComboBox.getItems().setAll(modesToShow);
+            ImageEditMode nextMode = modesToShow.contains(previousMode) ? previousMode : modesToShow.get(0);
+            editModeComboBox.setValue(nextMode);
+            updateMaskControlState(nextMode);
         }
     }
 

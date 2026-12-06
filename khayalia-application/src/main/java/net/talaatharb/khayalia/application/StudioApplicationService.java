@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import net.talaatharb.khayalia.domain.ArtifactInvariants;
 import net.talaatharb.khayalia.domain.ShotLifecycle;
@@ -26,20 +27,32 @@ import net.talaatharb.khayalia.persistence.LocalMediaStorage;
  */
 @Slf4j
 public class StudioApplicationService {
+    record TimelineAudioClip(Path path, double startSeconds, double durationSeconds) {}
+
     private final JdbcStudioRepository repo;
     private final LocalMediaStorage storage;
     private final ImageMediaFacade imageFacade;
     private final AudioMediaFacade audioFacade;
     private final ObjectMapper mapper;
+    private final Supplier<List<String>> ollamaModelSupplier;
 
     public StudioApplicationService(JdbcStudioRepository repo, LocalMediaStorage storage,
                                     ImageMediaFacade imageFacade, AudioMediaFacade audioFacade,
                                     ObjectMapper mapper) {
+        this(repo, storage, imageFacade, audioFacade, mapper, AiAssistantService::probeLocalOllamaModels);
+    }
+
+    public StudioApplicationService(JdbcStudioRepository repo, LocalMediaStorage storage,
+                                    ImageMediaFacade imageFacade, AudioMediaFacade audioFacade,
+                                    ObjectMapper mapper, Supplier<List<String>> ollamaModelSupplier) {
         this.repo = repo;
         this.storage = storage;
         this.imageFacade = imageFacade;
         this.audioFacade = audioFacade;
         this.mapper = mapper;
+        this.ollamaModelSupplier = ollamaModelSupplier != null
+                ? ollamaModelSupplier
+                : AiAssistantService::probeLocalOllamaModels;
     }
 
     public CapabilitiesResponse capabilities(String deploymentMode) {
@@ -67,6 +80,30 @@ public class StudioApplicationService {
                 List.of("TTS", "VOICE_CLONE", "MUSIC", "SFX", "STT"), true,
                 configured.containsKey("external-http-audio") && configured.get("external-http-audio").dto().apiKeyConfigured(),
                 "OpenAI Audio / ElevenLabs / Custom", "BYOK", "Configure endpoint URL & API key in AI & Settings"));
+
+        List<String> ollamaModels = List.of();
+        try {
+            List<String> detected = ollamaModelSupplier.get();
+            if (detected != null) {
+                ollamaModels = detected;
+            }
+        } catch (Exception e) {
+            log.debug("Ollama auto-discovery probe failed in capabilities(): {}", e.getMessage());
+        }
+        boolean ollamaAvailable = !ollamaModels.isEmpty();
+        boolean ollamaConfigured = ollamaAvailable || configured.containsKey(AiAssistantService.OLLAMA_PROVIDER_ID);
+        String ollamaFamily = ollamaAvailable
+                ? String.join(", ", ollamaModels.stream().limit(5).toList())
+                : "No local chat models detected";
+        String ollamaNotes = ollamaAvailable
+                ? "Detected local Ollama models: " + String.join(", ", ollamaModels)
+                : "Start Ollama on " + AiAssistantService.resolveOllamaBaseUrl()
+                + " (e.g. ollama pull qwen2.5:3b) for automatic local AI assistance";
+        providers.add(new ProviderCapability(AiAssistantService.OLLAMA_PROVIDER_ID,
+                "Local Ollama LLM (Auto-Detected)", "LOCAL",
+                List.of("STORY_ASSIST", "SHOT_BREAKDOWN", "CONTINUITY_QC", "DRAFT_PROPOSALS"),
+                ollamaAvailable, ollamaConfigured, ollamaFamily, "Model-specific", ollamaNotes));
+
         providers.add(new ProviderCapability("local-studio-copilot", "Khayalia AI Assistant", "LOCAL",
                 List.of("STORY_ASSIST", "SHOT_BREAKDOWN", "CONTINUITY_QC", "DRAFT_PROPOSALS"), true, true,
                 "OpenAI-compatible LLM + Local Fallback", "Apache-2.0", "All agent edits are staged as reviewable proposals"));
@@ -435,10 +472,10 @@ public class StudioApplicationService {
             return exportOtioManifest(projectId, timeline, exportDir, baseName + ".otio.json");
         }
 
-        // Collect image frames from timeline video clips (or storyboard panels if timeline is empty)
+        // Collect image frames & audio clips from timeline tracks
         List<Path> imagePaths = new ArrayList<>();
         List<Double> durations = new ArrayList<>();
-        Path firstAudio = null;
+        List<TimelineAudioClip> audioClips = new ArrayList<>();
 
         for (TimelineTrackDto track : timeline.tracks()) {
             for (TimelineClipDto clip : track.clips()) {
@@ -455,12 +492,20 @@ public class StudioApplicationService {
                 if (av.isEmpty() || !storage.exists(av.get().storagePath())) continue;
                 Path path = storage.resolvePath(av.get().storagePath());
                 if ("AUDIO".equalsIgnoreCase(track.type()) || av.get().mimeType().startsWith("audio/")) {
-                    if (firstAudio == null) firstAudio = path;
+                    audioClips.add(new TimelineAudioClip(
+                            path,
+                            Math.max(0.0, clip.startSeconds()),
+                            Math.max(0.1, clip.durationSeconds())));
                 } else if (av.get().mimeType().startsWith("image/")) {
                     imagePaths.add(path);
                     durations.add(Math.max(0.5, clip.durationSeconds()));
                 }
             }
+        }
+        audioClips.sort(Comparator.comparingDouble(TimelineAudioClip::startSeconds));
+
+        if ("WAV_MIX".equals(format)) {
+            return exportWavMix(projectId, timeline, audioClips, exportDir, baseName);
         }
 
         if (imagePaths.isEmpty()) {
@@ -497,21 +542,7 @@ public class StudioApplicationService {
             Files.writeString(concatFile, sb.toString(), StandardCharsets.UTF_8);
 
             Path outMp4 = exportDir.resolve(baseName.endsWith(".mp4") ? baseName : baseName + ".mp4");
-            List<String> cmd = new ArrayList<>(List.of(
-                    "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concatFile.toString()
-            ));
-            if (firstAudio != null) {
-                cmd.addAll(List.of("-i", firstAudio.toString()));
-            }
-            cmd.addAll(List.of(
-                    "-vf", "scale=" + width + ":" + height + ":force_original_aspect_ratio=decrease,pad=" + width + ":" + height + ":(ow-iw)/2:(oh-ih)/2:color=#07152F",
-                    "-r", String.format(Locale.US, "%.2f", fps),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p"
-            ));
-            if (firstAudio != null) {
-                cmd.addAll(List.of("-c:a", "aac", "-shortest"));
-            }
-            cmd.add(outMp4.toString());
+            List<String> cmd = buildMp4ExportCommand(concatFile, audioClips, width, height, fps, totalDur, outMp4);
 
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
             String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -521,13 +552,136 @@ public class StudioApplicationService {
                 return exportOtioManifest(projectId, timeline, exportDir, baseName + ".otio.json");
             }
             long size = Files.size(outMp4);
+            String audioNote = audioClips.isEmpty()
+                    ? ""
+                    : (audioClips.size() == 1 ? " with 1 audio clip" : " with " + audioClips.size() + " mixed audio clips");
             return new ExportMovieResultDto(projectId, "MP4", outMp4.toString(), true, size, totalDur,
-                    "Exported " + imagePaths.size() + " visual clip(s)" + (firstAudio != null ? " with audio track" : "") + " via FFmpeg.",
+                    "Exported " + imagePaths.size() + " visual clip(s)" + audioNote + " via FFmpeg.",
                     Instant.now());
         } catch (Exception e) {
             log.warn("FFmpeg export error: {}", e.getMessage());
             return exportOtioManifest(projectId, timeline, exportDir, baseName + ".otio.json");
         }
+    }
+
+    private ExportMovieResultDto exportWavMix(UUID projectId, TimelineDto timeline,
+                                              List<TimelineAudioClip> audioClips, Path exportDir, String baseName) {
+        if (audioClips.isEmpty()) {
+            return exportOtioManifest(projectId, timeline, exportDir, baseName + ".otio.json");
+        }
+        try {
+            Path outWav = exportDir.resolve(baseName.endsWith(".wav") ? baseName : baseName + ".wav");
+            List<String> cmd = buildWavMixCommand(audioClips, outWav);
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            boolean finished = p.waitFor(90, TimeUnit.SECONDS);
+            if (!finished || p.exitValue() != 0 || !Files.isRegularFile(outWav)) {
+                log.warn("FFmpeg WAV_MIX export failed (exit={}): {}", finished ? p.exitValue() : -1, output);
+                return exportOtioManifest(projectId, timeline, exportDir, baseName + ".otio.json");
+            }
+            long size = Files.size(outWav);
+            double mixDuration = audioClips.stream()
+                    .mapToDouble(c -> c.startSeconds() + c.durationSeconds())
+                    .max()
+                    .orElse(timeline.totalDurationSeconds());
+            return new ExportMovieResultDto(projectId, "WAV_MIX", outWav.toString(), true, size, mixDuration,
+                    "Exported " + audioClips.size() + " timeline audio clip(s) to WAV via FFmpeg.",
+                    Instant.now());
+        } catch (Exception e) {
+            log.warn("FFmpeg WAV_MIX export error: {}", e.getMessage());
+            return exportOtioManifest(projectId, timeline, exportDir, baseName + ".otio.json");
+        }
+    }
+
+    static List<String> buildWavMixCommand(List<TimelineAudioClip> audioClips, Path outWav) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("ffmpeg");
+        cmd.add("-y");
+        for (TimelineAudioClip clip : audioClips) {
+            cmd.add("-i");
+            cmd.add(clip.path().toString());
+        }
+        if (audioClips.size() == 1 && audioClips.get(0).startSeconds() <= 0.01) {
+            cmd.addAll(List.of("-vn", "-acodec", "pcm_s16le", "-ar", "44100", "-ac", "2", outWav.toString()));
+            return cmd;
+        }
+        String filter = buildAudioMixFilter(audioClips, 0, false);
+        cmd.addAll(List.of(
+                "-filter_complex", filter,
+                "-map", "[aout]",
+                "-acodec", "pcm_s16le",
+                "-ar", "44100",
+                "-ac", "2",
+                outWav.toString()
+        ));
+        return cmd;
+    }
+
+    static List<String> buildMp4ExportCommand(Path concatFile, List<TimelineAudioClip> audioClips,
+                                              int width, int height, double fps, double totalDur, Path outMp4) {
+        List<String> cmd = new ArrayList<>(List.of(
+                "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concatFile.toString()
+        ));
+        for (TimelineAudioClip clip : audioClips) {
+            cmd.add("-i");
+            cmd.add(clip.path().toString());
+        }
+        String videoFilter = "scale=" + width + ":" + height
+                + ":force_original_aspect_ratio=decrease,pad=" + width + ":" + height
+                + ":(ow-iw)/2:(oh-ih)/2:color=#07152F";
+        if (audioClips.isEmpty()) {
+            cmd.addAll(List.of(
+                    "-vf", videoFilter,
+                    "-r", String.format(Locale.US, "%.2f", fps),
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    outMp4.toString()
+            ));
+            return cmd;
+        }
+        String audioFilter = buildAudioMixFilter(audioClips, 1, true);
+        cmd.addAll(List.of(
+                "-filter_complex", audioFilter,
+                "-map", "0:v:0",
+                "-map", "[aout]",
+                "-vf", videoFilter,
+                "-r", String.format(Locale.US, "%.2f", fps),
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac",
+                "-t", String.format(Locale.US, "%.2f", Math.max(0.5, totalDur)),
+                outMp4.toString()
+        ));
+        return cmd;
+    }
+
+    static String buildAudioMixFilter(List<TimelineAudioClip> audioClips, int inputOffset, boolean padSilence) {
+        StringBuilder filter = new StringBuilder();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < audioClips.size(); i++) {
+            int inputIdx = inputOffset + i;
+            long delayMs = Math.max(0L, Math.round(audioClips.get(i).startSeconds() * 1000.0));
+            String label = "[a" + i + "]";
+            filter.append("[").append(inputIdx).append(":a]aformat=sample_rates=44100:channel_layouts=stereo");
+            if (delayMs > 0) {
+                filter.append(",adelay=").append(delayMs).append("|").append(delayMs);
+            }
+            filter.append(label).append(";");
+            labels.add(label);
+        }
+        if (audioClips.size() == 1) {
+            filter.append(labels.get(0));
+            filter.append(padSilence ? "apad[aout]" : "anull[aout]");
+        } else {
+            for (String label : labels) {
+                filter.append(label);
+            }
+            filter.append("amix=inputs=").append(audioClips.size())
+                    .append(":duration=longest:dropout_transition=0");
+            if (padSilence) {
+                filter.append(",apad");
+            }
+            filter.append("[aout]");
+        }
+        return filter.toString();
     }
 
     private ExportMovieResultDto exportOtioManifest(UUID projectId, TimelineDto timeline, Path exportDir, String fileName) {

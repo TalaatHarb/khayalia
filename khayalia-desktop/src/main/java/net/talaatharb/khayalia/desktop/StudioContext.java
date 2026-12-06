@@ -23,7 +23,11 @@ import net.talaatharb.khayalia.dto.MediaDtos.ProviderConfigDto;
 public final class StudioContext implements AutoCloseable {
     public record SttDictationSettings(String providerId, String modelId, String language, boolean replaceSelection) {
         public static final SttDictationSettings DEFAULT =
-                new SttDictationSettings("local-audio", "whisper-cpp", "auto", true);
+                new SttDictationSettings("local-audio", "auto", "auto", true);
+
+        public static SttDictationSettings defaults() {
+            return DEFAULT;
+        }
     }
 
     private final StudioClient client;
@@ -93,7 +97,7 @@ public final class StudioContext implements AutoCloseable {
         var map = cfg.settings() != null ? cfg.settings() : java.util.Map.<String, String>of();
         String prov = map.getOrDefault("sttProvider", "local-audio");
         if (prov == null || prov.isBlank()) prov = "local-audio";
-        String model = cfg.defaultModel() != null && !cfg.defaultModel().isBlank() ? cfg.defaultModel() : "whisper-cpp";
+        String model = cfg.defaultModel() != null && !cfg.defaultModel().isBlank() ? cfg.defaultModel() : "auto";
         String lang = map.getOrDefault("language", "auto");
         if (lang == null || lang.isBlank()) lang = "auto";
         boolean replace = Boolean.parseBoolean(map.getOrDefault("replaceSelection", "true"));
